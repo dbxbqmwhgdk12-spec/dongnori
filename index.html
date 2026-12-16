@@ -234,7 +234,7 @@ nav button.on{color:var(--ink)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import {initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {initializeFirestore,persistentLocalCache,collection,doc,setDoc,deleteDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 // ▼ Firebase 콘솔의 firebaseConfig 값으로 바꾸기
 const CONFIG={apiKey:"AIzaSyCvWKv1PX5S8hPTYg5NBaezTR9Op9CwlMQ",authDomain:"chanheon-6a0d0.firebaseapp.com",projectId:"chanheon-6a0d0",storageBucket:"chanheon-6a0d0.firebasestorage.app",messagingSenderId:"446521684287",appId:"1:446521684287:web:d830434eeb0a480098a38a"};
@@ -379,17 +379,18 @@ $('imp').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f
 render();
 if(!CONFIG.apiKey){$('lmsg').textContent='아직 Firebase 설정이 안 들어갔어요.';}
 else{
-  const app=initializeApp(CONFIG), auth=getAuth(app);
+  const app=initializeApp(CONFIG), auth=initializeAuth(app,{persistence:[indexedDBLocalPersistence,browserLocalPersistence]});
+  try{const le=localStorage.getItem("dn.email");if(le)$("le").value=le}catch(e){}
   fdb=initializeFirestore(app,{localCache:persistentLocalCache()});
   let unsub=null;
   const msg=x=>({'auth/invalid-credential':'이메일이나 비밀번호가 맞지 않아요','auth/email-already-in-use':'이미 가입된 이메일이에요. 로그인해 주세요','auth/weak-password':'비밀번호는 6자 이상이어야 해요','auth/invalid-email':'이메일 형식을 확인해 주세요','auth/network-request-failed':'인터넷 연결을 확인해 주세요','auth/operation-not-allowed':'Firebase에서 이메일/비밀번호 로그인이 아직 꺼져 있어요'}[x&&x.code]||'로그인하지 못했어요');
   $('lform').onsubmit=async ev=>{ev.preventDefault();try{await signInWithEmailAndPassword(auth,$('le').value.trim(),$('lp').value)}catch(x){$('lmsg').textContent=msg(x)}};
   $('lup').onclick=async()=>{if(!$('lform').reportValidity())return;try{await createUserWithEmailAndPassword(auth,$('le').value.trim(),$('lp').value)}catch(x){$('lmsg').textContent=msg(x)}};
-  $('out').onclick=()=>signOut(auth);
+  $('out').onclick=()=>{if(window.confirmOut){signOut(auth)}else{window.confirmOut=1;$('out').textContent='한 번 더 누르면 로그아웃돼요';setTimeout(()=>{window.confirmOut=0;$('out').textContent='로그아웃'},3000)}};
   onAuthStateChanged(auth,u=>{
     if(unsub){unsub();unsub=null}
     if(!u){E=new Map();render();$('login').classList.add('on');$('sync').textContent='';return}
-    $('login').classList.remove('on');$('sync').textContent='불러오는 중…';
+    $('login').classList.remove('on');try{localStorage.setItem('dn.email',u.email||'')}catch(e){}$('sync').textContent='불러오는 중…';
     $('where').textContent=u.email+' 로 로그인했어요. 한 사람이 적으면 다른 폰에도 바로 나타나요.';
     unsub=onSnapshot(collection(fdb,'entries'),s=>{
       E=new Map(s.docs.map(d=>[d.id,d.data()]));render();
