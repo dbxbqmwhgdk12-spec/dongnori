@@ -396,7 +396,7 @@ else{
     $('where').textContent='비밀코드로 들어왔어요. 이 폰에서는 로그아웃하기 전까지 다시 안 물어봐요. 한 사람이 적으면 다른 폰에도 바로 나타나요.';
     unsub=onSnapshot(collection(fdb,'entries'),s=>{
       E=new Map(s.docs.map(d=>[d.id,d.data()]));render();
-      $('sync').textContent='찬헌이와 나연의 돈놀이';
+      $('sync').textContent='찬헌이와 나연이의 생활 습관';
     },x=>{$('sync').textContent=x.code==='permission-denied'?'허용되지 않은 계정이에요':'연결이 끊겼어요'});
   });
 }
