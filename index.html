@@ -130,6 +130,7 @@ h2,.mon b,.btn,nav button,.seg button,.chips button{font-family:var(--n);font-we
 .yrl{margin-top:6px}
 .yr i.z{visibility:hidden}
 .ybox{padding:6px 10px}
+.pin{font:400 34px var(--n);letter-spacing:.5em;text-align:center;min-height:64px;margin:14px 0 4px}
 .mr{display:grid;grid-template-columns:2.6em repeat(3,minmax(0,1fr));gap:6px;align-items:center;width:100%;padding:9px 4px;border-bottom:1px dashed #e6d8c8;text-align:end;font:400 15px var(--n);font-variant-numeric:tabular-nums}
 .mr b{text-align:start;font-weight:400}.mr span{overflow-wrap:anywhere}
 .mr.hd{color:var(--mute);font-size:13px;padding:6px 4px}
@@ -223,11 +224,10 @@ nav button.on{color:var(--ink)}
 </form></div>
 <div class="sheet on" id="login"><form class="pane" id="lform">
   <h2 style="margin-top:4px">찬헌이와 나연의 돈놀이</h2>
-  <p class="note" id="lmsg" style="border:0;padding:0;background:none">로그인하면 둘이 같은 기록을 함께 써요.</p>
-  <label class="f" for="le">이메일</label><input id="le" class="in2" type="email" autocomplete="username" required>
-  <label class="f" for="lp">비밀번호 (6자 이상)</label><input id="lp" class="in2" type="password" autocomplete="current-password" minlength="6" required>
-  <button class="btn" id="lin">로그인</button>
-  <button type="button" class="btn ghost" id="lup">처음이에요 (가입하기)</button>
+  <p class="note" id="lmsg" style="border:0;padding:0;background:none">둘만 아는 숫자 6자리를 눌러 주세요.</p>
+  <input id="lp" class="in2 pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" aria-label="비밀코드 6자리" required>
+  <button class="btn" id="lin">들어가기</button>
+  <button type="button" class="btn ghost" id="lup">처음이에요 (이 숫자로 코드 만들기)</button>
 </form></div>
 <div class="toast" id="toast"></div>
 
@@ -380,18 +380,20 @@ render();
 if(!CONFIG.apiKey){$('lmsg').textContent='아직 Firebase 설정이 안 들어갔어요.';}
 else{
   const app=initializeApp(CONFIG), auth=initializeAuth(app,{persistence:[indexedDBLocalPersistence,browserLocalPersistence]});
-  try{const le=localStorage.getItem("dn.email");if(le)$("le").value=le}catch(e){}
   fdb=initializeFirestore(app,{localCache:persistentLocalCache()});
   let unsub=null;
   const msg=x=>({'auth/invalid-credential':'이메일이나 비밀번호가 맞지 않아요','auth/email-already-in-use':'이미 가입된 이메일이에요. 로그인해 주세요','auth/weak-password':'비밀번호는 6자 이상이어야 해요','auth/invalid-email':'이메일 형식을 확인해 주세요','auth/network-request-failed':'인터넷 연결을 확인해 주세요','auth/operation-not-allowed':'Firebase에서 이메일/비밀번호 로그인이 아직 꺼져 있어요'}[x&&x.code]||'로그인하지 못했어요');
-  $('lform').onsubmit=async ev=>{ev.preventDefault();try{await signInWithEmailAndPassword(auth,$('le').value.trim(),$('lp').value)}catch(x){$('lmsg').textContent=msg(x)}};
-  $('lup').onclick=async()=>{if(!$('lform').reportValidity())return;try{await createUserWithEmailAndPassword(auth,$('le').value.trim(),$('lp').value)}catch(x){$('lmsg').textContent=msg(x)}};
+  const ID='us@dongnori.app', pw=()=>$('lp').value+'-dongnori-2027';
+  const okPin=()=>/^\d{6}$/.test($('lp').value)||($('lmsg').textContent='숫자 6자리를 눌러 주세요',false);
+  $('lform').onsubmit=async ev=>{ev.preventDefault();if(!okPin())return;try{await signInWithEmailAndPassword(auth,ID,pw())}catch(x){$('lmsg').textContent=x&&x.code==='auth/invalid-credential'?'코드가 맞지 않아요. 처음이라면 아래 "처음이에요"를 눌러 주세요':x&&x.code==='auth/too-many-requests'?'여러 번 틀려서 잠시 잠겼어요. 조금 뒤에 다시 해 주세요':msg(x)}};
+  $('lp').oninput=()=>{$('lp').value=$('lp').value.replace(/\D/g,'').slice(0,6);if($('lp').value.length===6)$('lform').requestSubmit()};
+  $('lup').onclick=async()=>{if(!okPin())return;try{await createUserWithEmailAndPassword(auth,ID,pw())}catch(x){$('lmsg').textContent=x&&x.code==='auth/email-already-in-use'?'이미 코드가 있어요. 그 코드로 들어가 주세요':msg(x)}};
   $('out').onclick=()=>{if(window.confirmOut){signOut(auth)}else{window.confirmOut=1;$('out').textContent='한 번 더 누르면 로그아웃돼요';setTimeout(()=>{window.confirmOut=0;$('out').textContent='로그아웃'},3000)}};
   onAuthStateChanged(auth,u=>{
     if(unsub){unsub();unsub=null}
     if(!u){E=new Map();render();$('login').classList.add('on');$('sync').textContent='';return}
-    $('login').classList.remove('on');try{localStorage.setItem('dn.email',u.email||'')}catch(e){}$('sync').textContent='불러오는 중…';
-    $('where').textContent=u.email+' 로 로그인했어요. 한 사람이 적으면 다른 폰에도 바로 나타나요.';
+    $('login').classList.remove('on');$('sync').textContent='불러오는 중…';
+    $('where').textContent='비밀코드로 들어왔어요. 이 폰에서는 로그아웃하기 전까지 다시 안 물어봐요. 한 사람이 적으면 다른 폰에도 바로 나타나요.';
     unsub=onSnapshot(collection(fdb,'entries'),s=>{
       E=new Map(s.docs.map(d=>[d.id,d.data()]));render();
       $('sync').textContent='찬헌이와 나연의 돈놀이';
