@@ -142,7 +142,7 @@ body[data-v=more] .hero{display:none}
 .chk{display:flex;align-items:center;gap:8px;font-size:16px;margin:6px 2px}.chk input{width:20px;height:20px}
 .sp{font-size:14px;color:var(--mute);display:block}
 .rform,#bform{padding:12px;margin-top:8px}.rform .in2{margin:4px 0}.r2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-select.in2{appearance:none;-webkit-appearance:none}
+select.in2{appearance:none;-webkit-appearance:none}.r2>*{min-width:0}
 .ri{display:flex;align-items:center;gap:8px;padding:10px 2px;border-bottom:1px dashed #e6d8c8}.ri:last-child{border-bottom:0}
 .ri span{flex:1}.ri small{color:var(--mute);font-size:14px;display:block}.ri button{min-width:44px;min-height:40px;color:var(--neg)}
 .bi{display:grid;grid-template-columns:6.5em minmax(0,1fr) auto;align-items:center;gap:8px;padding:4px 0}.bi input{min-height:40px;text-align:end}
@@ -220,7 +220,7 @@ nav button.on{color:var(--ink)}
     <form class="ybox rform" id="pform" autocomplete="off">
       <input id="pn" class="in2" placeholder="상품 이름 (예: 청년도약적금)" maxlength="40" required>
       <div class="r2"><input id="pa" class="in2" inputmode="numeric" placeholder="매달 넣는 돈" required><input id="pd" class="in2" inputmode="numeric" placeholder="매달 며칠" maxlength="2" required></div>
-      <div class="r2"><input id="pm" class="in2" inputmode="numeric" placeholder="기간 (개월, 예: 12)" maxlength="3" required><input id="ps" class="in2" type="month" aria-label="시작한 달"></div>
+      <div class="r2"><input id="pm" class="in2" inputmode="numeric" placeholder="기간 (개월)" maxlength="3" required><select id="ps" class="in2" aria-label="시작한 달"></select></div>
       <button class="btn" style="margin:8px 0 0">적금 상품 추가</button>
     </form>
     <h2>적금 내역</h2><div id="slist"></div>
@@ -266,7 +266,7 @@ nav button.on{color:var(--ink)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script>
-{const V='11';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
+{const V='12';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -423,7 +423,7 @@ function renderSav(){
   $('plist').innerHTML=P.length?P.map(p=>{const paid=sum([...E.values()].filter(e=>e.k==='sav'&&e.pid===p.id));
     return `<div class="ri"><span>${esc(p.n)}<small>매달 ${+p.day}일 ${won(p.a)}원 · ${+p.mon}개월</small></span><b>${won(paid)}원</b><button type="button" data-pdel="${esc(p.id)}" aria-label="삭제">삭제</button></div>`}).join(''):'<p class="note" style="border:0;padding:8px 2px;margin:0;background:none">아직 없어요. 아래에 상품을 추가하면 매달 넣는 돈이 자동으로 적혀요.</p>';
 }
-$('ps').value=ymOf(new Date());
+{const n=new Date();let o='';for(let i=-36;i<=12;i++){const d=new Date(n.getFullYear(),n.getMonth()+i,1),v=ymOf(d);o+=`<option value="${v}">${d.getFullYear()}.${d.getMonth()+1}월 시작</option>`}$('ps').innerHTML=o;$('ps').value=ymOf(n)}
 document.querySelectorAll('#pa').forEach(el=>el.addEventListener('input',()=>numFmt(el)));
 $('pform').onsubmit=async ev=>{ev.preventDefault();
   const a=+$('pa').value.replace(/[^\d]/g,''),day=+$('pd').value.replace(/[^\d]/g,''),mon=+$('pm').value.replace(/[^\d]/g,'');
@@ -431,7 +431,7 @@ $('pform').onsubmit=async ev=>{ev.preventDefault();
   if(!(day>=1&&day<=31)){toast('날짜는 1~31 사이로 적어 주세요');return}if(!(mon>=1&&mon<=120)){toast('기간을 개월로 적어 주세요');return}
   const st=/^\d{4}-\d{2}$/.test($('ps').value)?$('ps').value:ymOf(new Date());
   SET.savings=[...(SET.savings||[]),{id:Date.now().toString(36),n:$('pn').value.trim().slice(0,40),a,day,mon,start:st}];
-  ['pn','pa','pd','pm'].forEach(i=>$(i).value='');
+  ['pn','pa','pd','pm'].forEach(i=>$(i).value='');$('ps').value=ymOf(new Date());
   await saveSet();await runSavings();render();toast('적금 상품을 추가했어요');
 };
 $('plist').addEventListener('click',async e=>{const b=e.target.closest('[data-pdel]');if(!b)return;
