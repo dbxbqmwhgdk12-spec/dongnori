@@ -124,9 +124,9 @@ h2,.mon b,.btn,nav button,.seg button,.chips button{font-family:var(--n);font-we
 .it{background:#fff;border:2px solid var(--line);border-radius:20px;margin-bottom:8px;padding:10px 12px}
 .it .am{font-family:var(--n);font-weight:400}
 .dot{border:2px solid var(--line);border-radius:50%}
-.empty,.how,#cats,#pays,.view .note{background:#fff;border:2px solid var(--line);border-radius:20px;padding:14px}
+.empty,.how,#cats,#caty,#pays,.view .note{background:#fff;border:2px solid var(--line);border-radius:20px;padding:14px}
 .empty{padding:32px 14px}
-#cats .note,#pays .note{border:0;padding:0;margin:0}
+#cats .note,#caty .note,#pays .note{border:0;padding:0;margin:0}
 .ybox{background:#fff;border:2px solid var(--line);border-radius:20px;padding:14px 12px 12px}
 .yr{border-bottom:2px solid var(--line);padding-bottom:0}
 .yrl{margin-top:6px}
@@ -135,7 +135,7 @@ h2,.mon b,.btn,nav button,.seg button,.chips button{font-family:var(--n);font-we
 #add{position:fixed;z-index:6;right:max(16px,calc(50% - 264px));bottom:calc(86px + env(safe-area-inset-bottom));margin:0;width:60px;height:60px}
 body[data-v=more] #add{display:none}
 .subtabs{display:grid;grid-template-columns:1fr 1fr 1fr;background:#fff;border:2px solid var(--line);border-radius:16px;padding:4px;margin-bottom:6px}
-.subtabs.st2{grid-template-columns:1fr 1fr}.pg{height:10px;border:1.5px solid var(--line);border-radius:6px;background:#fff;margin-top:6px;overflow:hidden}.pg i{display:block;height:100%;background:var(--yel)}
+.subtabs.st2{grid-template-columns:1fr 1fr}.ctot{border-top:2px solid var(--line);padding-top:8px;margin-top:4px}.pg{height:10px;border:1.5px solid var(--line);border-radius:6px;background:#fff;margin-top:6px;overflow:hidden}.pg i{display:block;height:100%;background:var(--yel)}
 .subtabs button{min-height:42px;border-radius:12px;font:400 17px var(--n);color:var(--mute)}
 .subtabs button.on{background:var(--yel);color:var(--ink)}
 body[data-v=more] .hero{display:none}
@@ -206,7 +206,9 @@ nav button.on{color:var(--ink)}
 </div><div id="ilist" hidden></div></section>
 
   <section class="view" id="v-stat">
-    <h2>카테고리별 지출</h2><div id="cats"></div>
+    <div class="subtabs st2"><button type="button" data-cs="m" class="on">월별</button><button type="button" data-cs="y">1년 누적</button></div>
+    <div id="cpm"><h2 id="cath">카테고리별 지출</h2><div id="cats"></div></div>
+    <div id="cpy" hidden><h2 id="cyh">누적 카테고리별 지출</h2><div id="caty"></div></div>
   </section>
   <section class="view" id="v-month">
     <h2 id="yrt">월별 수입과 지출</h2>
@@ -267,7 +269,7 @@ nav button.on{color:var(--ink)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script>
-{const V='14';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
+{const V='15';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -311,9 +313,12 @@ function render(){
   const sv=all.filter(e=>e.k==='sav'||e.k==='int').sort((a,b)=>b.d.localeCompare(a.d)||b.t-a.t);
   $('slist').innerHTML=listHTML(sv,'아직 적금 기록이 없어요.<br>위에 적금 상품을 추가하면 매달 자동으로 적혀요.',true);
   // stats
-  const BG={};const by=CATS.map((n,i)=>({n,c:COL[i],v:sum(out.filter(e=>e.c===n)),b:+BG[n]||0})).filter(x=>x.v>0||x.b>0).sort((a,b)=>b.v-a.v||b.b-a.b);
-  const mx=Math.max(1,...by.map(x=>x.v));
-  $('cats').innerHTML=by.length?by.map(x=>{const ov=x.b&&x.v>x.b;const w=x.b?Math.min(x.v/x.b,1)*100:x.v/mx*100;return `<div class="bar"><span>${esc(x.n)}</span><i class="${ov?'over':''}" style="width:${w}%;background:${x.c}"></i><span class="${ov?'neg':''}">${won(x.v)}원 <em class="pc">${so?Math.round(x.v/so*100):0}%</em></span>${x.b?`<div class="bud ${ov?'over':''}">예산 ${won(x.b)}원 중 ${Math.round(x.v/x.b*100)}%${ov?` · ${won(x.v-x.b)}원 초과`:` · ${won(x.b-x.v)}원 남음`}</div>`:''}</div>`}).join(''):'<p class="note">이번 달 지출이 없어요.</p>';
+  const catHTML=(rows,tot,empty)=>{const by=CATS.map((n,i)=>({n,c:COL[i],v:sum(rows.filter(e=>e.c===n))})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+    const mx=Math.max(1,...by.map(x=>x.v));
+    return by.length?by.map(x=>`<div class="bar"><span>${esc(x.n)}</span><i style="width:${x.v/mx*100}%;background:${x.c}"></i><span>${won(x.v)}원 <em class="pc">${tot?Math.round(x.v/tot*100):0}%</em></span></div>`).join('')+`<div class="bar ctot"><span>합계</span><i style="width:0;border:0"></i><span>${won(tot)}원</span></div>`:`<p class="note">${empty}</p>`};
+  $('cath').textContent=M+'월 카테고리별 지출';$('cats').innerHTML=catHTML(out,so,'이번 달 지출이 없어요.');
+  const yo=[...E.values()].filter(e=>e.k==='out'&&e.d.startsWith(Y+'-'));
+  $('cyh').textContent=Y+'년 누적 카테고리별 지출';$('caty').innerHTML=catHTML(yo,sum(yo),Y+'년 지출이 아직 없어요.');
   renderSet();renderSav();
   const bp=PAYS.map(n=>({n,v:sum(out.filter(e=>e.p===n))})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
   const mp=Math.max(1,...bp.map(x=>x.v));
@@ -375,6 +380,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.it');if(b){cons
 $('ytab').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;M=+b.dataset.m;render();document.querySelector('nav [data-v=list]').click()});
 let sub='out';
 document.querySelectorAll('.subtabs button[data-sub]').forEach(b=>b.onclick=()=>{sub=b.dataset.sub;document.querySelectorAll('.subtabs button[data-sub]').forEach(x=>x.classList.toggle('on',x===b));$('list').hidden=sub!=='out';$('rpane').hidden=sub!=='rec';$('ilist').hidden=sub!=='in'});
+document.querySelectorAll('.subtabs button[data-cs]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.subtabs button[data-cs]').forEach(x=>x.classList.toggle('on',x===b));$('cpm').hidden=b.dataset.cs!=='m';$('cpy').hidden=b.dataset.cs!=='y'});
 let ss='hist';
 document.querySelectorAll('.subtabs button[data-ss]').forEach(b=>b.onclick=()=>{ss=b.dataset.ss;document.querySelectorAll('.subtabs button[data-ss]').forEach(x=>x.classList.toggle('on',x===b));$('slist').hidden=ss!=='hist';$('ppane').hidden=ss!=='prod'});
 $('add').onclick=()=>{if(view==='sav'&&ss==='prod'){$('pn').focus();$('pform').scrollIntoView({block:'center'});return}if(view==='list'&&sub==='rec'){$('rn').focus();$('rform').scrollIntoView({block:'center'});return}open(null,view==='list'?sub:view==='sav'?'sav':'out')};
