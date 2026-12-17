@@ -270,7 +270,7 @@ nav button.on{color:var(--ink)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script>
-{const V='18';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
+{const V='19';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -438,7 +438,7 @@ async function runSavings(){
 function renderSav(){
   const P=SET.savings||[];
   const fe=[...E.values()].filter(e=>e.k==='sav'&&!e.pid),fsum=sum(fe);
-  const free=fe.length?`<div class="ri"><span>자유적금<small>원할 때 + 버튼으로 직접 넣는 적금</small><small>${fe.length}회 넣음</small></span><b>${won(fsum)}원</b></div>`:'';
+  const free=fe.length?`<div class="ri"><span>자유적금<small>토스 금고</small><small>${fe.length}회 넣음</small></span><b>${won(fsum)}원</b></div>`:'';
   $('plist').innerHTML=(P.length||fe.length)?free+P.map(p=>{const paid=sum([...E.values()].filter(e=>e.k==='sav'&&e.pid===p.id));
     const fr=p.ty==='free',goal=fr?+p.goal||0:+p.a*+p.mon,cnt=[...E.values()].filter(e=>e.k==='sav'&&e.pid===p.id).length;
     return `<div class="ri"><span>${esc(p.n)}<small>${fr?'자율 · 원할 때 직접 넣기':`정기 · 매달 ${+p.day}일 ${won(p.a)}원`}</small><small>${fr?cnt+'회 넣음':cnt+'/'+(+p.mon)+'회'}${goal?` · ${fr?'목표':'만기'} ${won(goal)}원`:''}</small>${goal?`<div class="pg"><i style="width:${Math.min(100,paid/goal*100)}%"></i></div>`:''}</span><b>${won(paid)}원</b><button type="button" data-pdel="${esc(p.id)}" aria-label="삭제">삭제</button></div>`}).join(''):'<p class="note" style="border:0;padding:8px 2px;margin:0;background:none">아직 없어요. 아래에 정기 적금을 추가하면 매달 자동으로 적혀요. 자유적금은 + 버튼에서 적금을 골라 적으면 여기에 모여요.</p>';
