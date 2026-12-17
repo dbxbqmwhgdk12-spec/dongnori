@@ -184,11 +184,11 @@ nav button.on{color:var(--ink)}
     <div class="sync" id="sync">불러오는 중…</div>
   </div>
   <div class="hero">
-    <small>총 자산</small>
+    <small id="htl">우리 돈</small>
     <div class="big" id="tot">0원</div>
     <div class="rows">
-      <div class="r"><svg viewBox="0 0 20 20"><path d="M3 14l4-4 3 3 6-6M12 7h4v4"/></svg><span>이번 달 입금</span><b id="inc" class="pos">0원</b></div>
-      <div class="r"><svg viewBox="0 0 20 20"><path d="M3 6l4 4 3-3 6 6M12 13h4V9"/></svg><span>이번 달 지출</span><b id="out" class="neg">0원</b></div>
+      <div class="r"><svg viewBox="0 0 20 20"><path d="M3 14l4-4 3 3 6-6M12 7h4v4"/></svg><span id="hl1">이번 달 입금</span><b id="inc" class="pos">0원</b></div>
+      <div class="r"><svg viewBox="0 0 20 20"><path d="M3 6l4 4 3-3 6 6M12 13h4V9"/></svg><span id="hl2">이번 달 지출</span><b id="hout" class="neg">0원</b></div>
     </div>
   </div>
 </div></header>
@@ -214,7 +214,6 @@ nav button.on{color:var(--ink)}
 
 
   <section class="view" id="v-sav">
-    <div class="sv"><div class="w"><small>총 적금</small><b id="sva">0원</b></div></div>
     <h2>내 적금 상품</h2>
     <div class="ybox" id="plist"></div>
     <form class="ybox rform" id="pform" autocomplete="off">
@@ -266,7 +265,7 @@ nav button.on{color:var(--ink)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script>
-{const V='12';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
+{const V='13';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -303,13 +302,11 @@ function render(){
   const so=sum(out), si=sum(inn);
   const all=[...E.values()];
   const ta=sum(all.filter(e=>e.k==='in'))-sum(all.filter(e=>e.k==='out'))+sum(all.filter(e=>e.k==='int'));
-  $('tot').textContent=won(ta)+'원'; $('tot').style.color=ta<0?'var(--neg)':'';
-  $('inc').textContent='+'+won(si)+'원';
-  $('out').textContent=(so?'-':'')+won(so)+'원';
+  const sav=sum(all.filter(e=>e.k==='sav')), ours=ta-sav;
+  HV={ours,sav,si,so};heroSet();
   $('list').innerHTML=listHTML(out,'아직 이번 달 지출 기록이 없어요.<br>아래 + 버튼으로 첫 지출을 적어 보세요.');
   $('ilist').innerHTML=listHTML(inn,'이번 달 입금 기록이 없어요.');
   const sv=all.filter(e=>e.k==='sav'||e.k==='int').sort((a,b)=>b.d.localeCompare(a.d)||b.t-a.t);
-  $('sva').textContent=won(sum(sv.filter(e=>e.k==='sav')))+'원';
   $('slist').innerHTML=listHTML(sv,'아직 적금 기록이 없어요.<br>위에 적금 상품을 추가하면 매달 자동으로 적혀요.',true);
   // stats
   const BG={};const by=CATS.map((n,i)=>({n,c:COL[i],v:sum(out.filter(e=>e.c===n)),b:+BG[n]||0})).filter(x=>x.v>0||x.b>0).sort((a,b)=>b.v-a.v||b.b-a.b);
@@ -325,6 +322,14 @@ function render(){
   const row=(lab,x,cls,m)=>{const l=x.i-x.o;return `<button class="mr ${cls}" ${m?`data-m="${m}"`:''}><b>${lab}</b><span class="pos">${x.i?'+'+won(x.i):'-'}</span><span class="neg">${x.o?'-'+won(x.o):'-'}</span><span class="${l<0?'neg':'pos'}">${x.i||x.o?(l<0?'':'+')+won(l):'-'}</span></button>`};
   $('ytab').innerHTML='<div class="mr hd"><b>월</b><span>수입</span><span>지출</span><span>남은 돈</span></div>'+ms.map((x,i)=>row((i+1)+'월',x,i+1===M?'cur':(x.i||x.o?'':'emp'),i+1)).join('')+row('합계',T,'tot');
 }
+let HV={ours:0,sav:0,si:0,so:0};
+function heroSet(){const S=view==='sav',big=S?HV.ours+HV.sav:HV.ours;
+  $('htl').textContent=S?'총 자산 (모은 돈 + 우리 돈)':'우리 돈';
+  $('tot').textContent=won(big)+'원';$('tot').style.color=big<0?'var(--neg)':'';
+  $('hl1').textContent=S?'모은 돈 (적금)':'이번 달 입금';$('hl2').textContent=S?'우리 돈':'이번 달 지출';
+  $('inc').textContent=S?won(HV.sav)+'원':'+'+won(HV.si)+'원';
+  $('hout').textContent=S?won(HV.ours)+'원':(HV.so?'-':'')+won(HV.so)+'원';
+  $('hout').className=S?(HV.ours<0?'neg':''):'neg';$('inc').className=S?'':'pos'}
 function listHTML(rows,emptyMsg,full){
   if(!rows.length)return `<p class="empty">${emptyMsg}</p>`;
   const g={};rows.forEach(e=>(g[e.d]=g[e.d]||[]).push(e));
@@ -371,7 +376,7 @@ document.querySelectorAll('.subtabs button').forEach(b=>b.onclick=()=>{sub=b.dat
 $('add').onclick=()=>{if(view==='list'&&sub==='rec'){$('rn').focus();$('rform').scrollIntoView({block:'center'});return}open(null,view==='list'?sub:view==='sav'?'sav':'out')};
 document.querySelectorAll('nav [data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.body.dataset.v=view;
   document.querySelectorAll('nav [data-v]').forEach(x=>x.classList.toggle('on',x===b));
-  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));scrollTo(0,0)});
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));heroSet();scrollTo(0,0)});
 $('prev').onclick=()=>{M--;if(M<1){M=12;Y--}render()};
 $('next').onclick=()=>{M++;if(M>12){M=1;Y++}render()};
 
