@@ -132,6 +132,7 @@ h2,.mon b,.btn,nav button,.seg button,.chips button{font-family:var(--n);font-we
 .yrl{margin-top:6px}
 .yr i.z{visibility:hidden}
 .ybox{padding:6px 10px}
+body[data-v=more] .hero{display:none}
 .rform,#bform{padding:12px;margin-top:8px}.rform .in2{margin:4px 0}.r2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 select.in2{appearance:none;-webkit-appearance:none}
 .ri{display:flex;align-items:center;gap:8px;padding:10px 2px;border-bottom:1px dashed #e6d8c8}.ri:last-child{border-bottom:0}
@@ -245,7 +246,7 @@ nav button.on{color:var(--ink)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script>
-{const V='4';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
+{const V='5';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -342,7 +343,7 @@ $('fdel').onclick=async()=>{if(!edit)return;const e=edit;close();await del(e.id)
 document.addEventListener('click',e=>{const b=e.target.closest('.it');if(b){const x=E.get(b.dataset.id);if(x)open(x)}});
 $('ytab').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;M=+b.dataset.m;render();document.querySelector('nav [data-v=list]').click()});
 $('add').onclick=()=>open(null,view==='in'?'in':'out');
-document.querySelectorAll('nav [data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;
+document.querySelectorAll('nav [data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.body.dataset.v=view;
   document.querySelectorAll('nav [data-v]').forEach(x=>x.classList.toggle('on',x===b));
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));scrollTo(0,0)});
 $('prev').onclick=()=>{M--;if(M<1){M=12;Y--}render()};
