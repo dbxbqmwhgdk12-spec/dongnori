@@ -221,9 +221,11 @@ nav button.on{color:var(--ink)}
     <div id="ppane" hidden>
     <div class="ybox" id="plist"></div>
     <form class="ybox rform" id="pform" autocomplete="off">
+      <div class="subtabs st2" style="margin-bottom:4px"><button type="button" data-pt="reg" class="on">정기 적금</button><button type="button" data-pt="free">자율 적금</button></div>
       <input id="pn" class="in2" placeholder="상품 이름 (예: 청년도약적금)" maxlength="40" required>
-      <div class="r2"><input id="pa" class="in2" inputmode="numeric" placeholder="매달 넣는 돈" required><input id="pd" class="in2" inputmode="numeric" placeholder="매달 며칠" maxlength="2" required></div>
-      <div class="r2"><input id="pm" class="in2" inputmode="numeric" placeholder="기간 (개월)" maxlength="3" required><select id="ps" class="in2" aria-label="시작한 달"></select></div>
+      <div id="preg"><div class="r2"><input id="pa" class="in2" inputmode="numeric" placeholder="매달 넣는 돈"><input id="pd" class="in2" inputmode="numeric" placeholder="매달 며칠" maxlength="2"></div>
+      <div class="r2"><input id="pm" class="in2" inputmode="numeric" placeholder="기간 (개월)" maxlength="3"><select id="ps" class="in2" aria-label="시작한 달"></select></div></div>
+      <div id="pfree" hidden><input id="pg" class="in2" inputmode="numeric" placeholder="목표 금액 (안 적어도 돼요)"><p class="sp" style="margin:4px 2px">자율 적금은 자동으로 적히지 않아요. 넣을 때마다 + 버튼에서 적금을 골라 적어 주세요.</p></div>
       <button class="btn" style="margin:8px 0 0">적금 상품 추가</button>
     </form>
     </div>
@@ -269,7 +271,7 @@ nav button.on{color:var(--ink)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script>
-{const V='15';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
+{const V='16';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -381,6 +383,8 @@ $('ytab').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!
 let sub='out';
 document.querySelectorAll('.subtabs button[data-sub]').forEach(b=>b.onclick=()=>{sub=b.dataset.sub;document.querySelectorAll('.subtabs button[data-sub]').forEach(x=>x.classList.toggle('on',x===b));$('list').hidden=sub!=='out';$('rpane').hidden=sub!=='rec';$('ilist').hidden=sub!=='in'});
 document.querySelectorAll('.subtabs button[data-cs]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.subtabs button[data-cs]').forEach(x=>x.classList.toggle('on',x===b));$('cpm').hidden=b.dataset.cs!=='m';$('cpy').hidden=b.dataset.cs!=='y'});
+let pty='reg';
+document.querySelectorAll('.subtabs button[data-pt]').forEach(b=>b.onclick=()=>{pty=b.dataset.pt;document.querySelectorAll('.subtabs button[data-pt]').forEach(x=>x.classList.toggle('on',x===b));$('preg').hidden=pty!=='reg';$('pfree').hidden=pty!=='free'});
 let ss='hist';
 document.querySelectorAll('.subtabs button[data-ss]').forEach(b=>b.onclick=()=>{ss=b.dataset.ss;document.querySelectorAll('.subtabs button[data-ss]').forEach(x=>x.classList.toggle('on',x===b));$('slist').hidden=ss!=='hist';$('ppane').hidden=ss!=='prod'});
 $('add').onclick=()=>{if(view==='sav'&&ss==='prod'){$('pn').focus();$('pform').scrollIntoView({block:'center'});return}if(view==='list'&&sub==='rec'){$('rn').focus();$('rform').scrollIntoView({block:'center'});return}open(null,view==='list'?sub:view==='sav'?'sav':'out')};
@@ -419,7 +423,7 @@ async function runRecurring(){
 // 적금 자동 기입: 매달 정한 날에 납입 기록
 async function runSavings(){
   const now=new Date(),cur=ymOf(now);let changed=false;
-  for(const p of (SET.savings||[])){
+  for(const p of (SET.savings||[])){if(p.ty==='free')continue;
     let [y,m]=(p.last?p.last:p.start).split('-').map(Number);if(p.last){m++;if(m>12){m=1;y++}}
     let [sy,sm]=p.start.split('-').map(Number);
     while(true){const k=y+'-'+String(m).padStart(2,'0');if(k>cur)break;
@@ -436,17 +440,22 @@ async function runSavings(){
 function renderSav(){
   const P=SET.savings||[];
   $('plist').innerHTML=P.length?P.map(p=>{const paid=sum([...E.values()].filter(e=>e.k==='sav'&&e.pid===p.id));
-    const goal=+p.a*+p.mon,cnt=[...E.values()].filter(e=>e.k==='sav'&&e.pid===p.id).length;
-    return `<div class="ri"><span>${esc(p.n)}<small>매달 ${+p.day}일 ${won(p.a)}원 · ${+p.mon}개월</small><small>${cnt}회 넣음 · 만기 ${won(goal)}원</small><div class="pg"><i style="width:${goal?Math.min(100,paid/goal*100):0}%"></i></div></span><b>${won(paid)}원</b><button type="button" data-pdel="${esc(p.id)}" aria-label="삭제">삭제</button></div>`}).join(''):'<p class="note" style="border:0;padding:8px 2px;margin:0;background:none">아직 없어요. 아래에 상품을 추가하면 매달 넣는 돈이 자동으로 적혀요.</p>';
+    const fr=p.ty==='free',goal=fr?+p.goal||0:+p.a*+p.mon,cnt=[...E.values()].filter(e=>e.k==='sav'&&e.pid===p.id).length;
+    return `<div class="ri"><span>${esc(p.n)}<small>${fr?'자율 · 원할 때 직접 넣기':`정기 · 매달 ${+p.day}일 ${won(p.a)}원`}</small><small>${fr?cnt+'회 넣음':cnt+'/'+(+p.mon)+'회'}${goal?` · ${fr?'목표':'만기'} ${won(goal)}원`:''}</small>${goal?`<div class="pg"><i style="width:${Math.min(100,paid/goal*100)}%"></i></div>`:''}</span><b>${won(paid)}원</b><button type="button" data-pdel="${esc(p.id)}" aria-label="삭제">삭제</button></div>`}).join(''):'<p class="note" style="border:0;padding:8px 2px;margin:0;background:none">아직 없어요. 아래에서 정기 적금(매달 자동으로 적힘)이나 자율 적금(원할 때 직접 적기)을 추가해 보세요.</p>';
 }
 {const n=new Date();let o='';for(let i=-36;i<=12;i++){const d=new Date(n.getFullYear(),n.getMonth()+i,1),v=ymOf(d);o+=`<option value="${v}">${d.getFullYear()}.${d.getMonth()+1}월 시작</option>`}$('ps').innerHTML=o;$('ps').value=ymOf(n)}
-document.querySelectorAll('#pa').forEach(el=>el.addEventListener('input',()=>numFmt(el)));
+document.querySelectorAll('#pa,#pg').forEach(el=>el.addEventListener('input',()=>numFmt(el)));
 $('pform').onsubmit=async ev=>{ev.preventDefault();
+  const nm=$('pn').value.trim().slice(0,40);if(!nm){toast('상품 이름을 적어 주세요');return}
+  if((SET.savings||[]).some(x=>x.n===nm)){toast('같은 이름의 상품이 이미 있어요');return}
+  if(pty==='free'){const g=+$('pg').value.replace(/[^\d]/g,'');
+    SET.savings=[...(SET.savings||[]),{id:Date.now().toString(36),n:nm,ty:'free',goal:g||0}];
+    ['pn','pg'].forEach(i=>$(i).value='');await saveSet();render();toast('자율 적금을 추가했어요');return}
   const a=+$('pa').value.replace(/[^\d]/g,''),day=+$('pd').value.replace(/[^\d]/g,''),mon=+$('pm').value.replace(/[^\d]/g,'');
   if(!a){toast('매달 넣는 돈을 적어 주세요');return}
   if(!(day>=1&&day<=31)){toast('날짜는 1~31 사이로 적어 주세요');return}if(!(mon>=1&&mon<=120)){toast('기간을 개월로 적어 주세요');return}
   const st=/^\d{4}-\d{2}$/.test($('ps').value)?$('ps').value:ymOf(new Date());
-  SET.savings=[...(SET.savings||[]),{id:Date.now().toString(36),n:$('pn').value.trim().slice(0,40),a,day,mon,start:st}];
+  SET.savings=[...(SET.savings||[]),{id:Date.now().toString(36),n:nm,ty:'reg',a,day,mon,start:st}];
   ['pn','pa','pd','pm'].forEach(i=>$(i).value='');$('ps').value=ymOf(new Date());
   await saveSet();await runSavings();render();toast('적금 상품을 추가했어요');
 };
