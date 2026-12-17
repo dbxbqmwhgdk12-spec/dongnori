@@ -135,6 +135,7 @@ h2,.mon b,.btn,nav button,.seg button,.chips button{font-family:var(--n);font-we
 #add{position:fixed;z-index:6;right:max(16px,calc(50% - 264px));bottom:calc(86px + env(safe-area-inset-bottom));margin:0;width:60px;height:60px}
 body[data-v=more] #add{display:none}
 .subtabs{display:grid;grid-template-columns:1fr 1fr 1fr;background:#fff;border:2px solid var(--line);border-radius:16px;padding:4px;margin-bottom:6px}
+.subtabs.st2{grid-template-columns:1fr 1fr}.pg{height:10px;border:1.5px solid var(--line);border-radius:6px;background:#fff;margin-top:6px;overflow:hidden}.pg i{display:block;height:100%;background:var(--yel)}
 .subtabs button{min-height:42px;border-radius:12px;font:400 17px var(--n);color:var(--mute)}
 .subtabs button.on{background:var(--yel);color:var(--ink)}
 body[data-v=more] .hero{display:none}
@@ -213,8 +214,9 @@ nav button.on{color:var(--ink)}
   </section>
 
 
-  <section class="view" id="v-sav">
-    <h2>내 적금 상품</h2>
+  <section class="view" id="v-sav"><div class="subtabs st2"><button type="button" data-ss="hist" class="on">적금내역</button><button type="button" data-ss="prod">상품관리</button></div>
+    <div id="slist"></div>
+    <div id="ppane" hidden>
     <div class="ybox" id="plist"></div>
     <form class="ybox rform" id="pform" autocomplete="off">
       <input id="pn" class="in2" placeholder="상품 이름 (예: 청년도약적금)" maxlength="40" required>
@@ -222,7 +224,7 @@ nav button.on{color:var(--ink)}
       <div class="r2"><input id="pm" class="in2" inputmode="numeric" placeholder="기간 (개월)" maxlength="3" required><select id="ps" class="in2" aria-label="시작한 달"></select></div>
       <button class="btn" style="margin:8px 0 0">적금 상품 추가</button>
     </form>
-    <h2>적금 내역</h2><div id="slist"></div>
+    </div>
   </section>
   <section class="view" id="v-more">
     <h2>엑셀로 내보내기</h2>
@@ -265,7 +267,7 @@ nav button.on{color:var(--ink)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script>
-{const V='13';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
+{const V='14';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -337,7 +339,7 @@ function listHTML(rows,emptyMsg,full){
     const dt=new Date(d+'T00:00');const wd='일월화수목금토'[dt.getDay()];
     return `<div class="day"><span>${full?(+d.slice(0,4)!==Y?d.slice(0,4)+'년 ':'')+(+d.slice(5,7))+'월 ':''}${+d.slice(8)}일 ${wd}요일</span><span>${won(sum(g[d]))}원</span></div>`+
     g[d].map(e=>{const ci=CATS.indexOf(e.c);const col=e.k==='in'||e.k==='int'?'var(--mint)':e.k==='sav'?'#ffd166':(COL[ci]||'#b6a6c4');
-      return `<button class="it" data-id="${esc(e.id)}"><span class="dot" style="background:${col}">${esc((e.c||'?').slice(0,1))}</span><span class="tx"><b>${esc(e.m||e.c)}</b><small>${esc(e.c)}${e.p?' · '+esc(e.p):''}</small></span><span class="am ${e.k==='in'||e.k==='int'?'pos':''}">${e.k==='in'||e.k==='int'?'+':''}${won(e.a)}원</span></button>`}).join('')
+      return `<button class="it" data-id="${esc(e.id)}"><span class="dot" style="background:${col}">${esc((e.c||'?').slice(0,1))}</span><span class="tx"><b>${esc(e.k==='sav'?e.c:(e.m||e.c))}</b><small>${esc(e.k==='sav'?(e.m||'적금'):e.c)}${e.p?' · '+esc(e.p):''}</small></span><span class="am ${e.k==='in'||e.k==='int'?'pos':''}">${e.k==='in'||e.k==='int'?'+':''}${won(e.a)}원</span></button>`}).join('')
   }).join('');
 }
 
@@ -372,8 +374,10 @@ $('fdel').onclick=async()=>{if(!edit)return;const e=edit;close();await del(e.id)
 document.addEventListener('click',e=>{const b=e.target.closest('.it');if(b){const x=E.get(b.dataset.id);if(x)open(x)}});
 $('ytab').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;M=+b.dataset.m;render();document.querySelector('nav [data-v=list]').click()});
 let sub='out';
-document.querySelectorAll('.subtabs button').forEach(b=>b.onclick=()=>{sub=b.dataset.sub;document.querySelectorAll('.subtabs button').forEach(x=>x.classList.toggle('on',x===b));$('list').hidden=sub!=='out';$('rpane').hidden=sub!=='rec';$('ilist').hidden=sub!=='in'});
-$('add').onclick=()=>{if(view==='list'&&sub==='rec'){$('rn').focus();$('rform').scrollIntoView({block:'center'});return}open(null,view==='list'?sub:view==='sav'?'sav':'out')};
+document.querySelectorAll('.subtabs button[data-sub]').forEach(b=>b.onclick=()=>{sub=b.dataset.sub;document.querySelectorAll('.subtabs button[data-sub]').forEach(x=>x.classList.toggle('on',x===b));$('list').hidden=sub!=='out';$('rpane').hidden=sub!=='rec';$('ilist').hidden=sub!=='in'});
+let ss='hist';
+document.querySelectorAll('.subtabs button[data-ss]').forEach(b=>b.onclick=()=>{ss=b.dataset.ss;document.querySelectorAll('.subtabs button[data-ss]').forEach(x=>x.classList.toggle('on',x===b));$('slist').hidden=ss!=='hist';$('ppane').hidden=ss!=='prod'});
+$('add').onclick=()=>{if(view==='sav'&&ss==='prod'){$('pn').focus();$('pform').scrollIntoView({block:'center'});return}if(view==='list'&&sub==='rec'){$('rn').focus();$('rform').scrollIntoView({block:'center'});return}open(null,view==='list'?sub:view==='sav'?'sav':'out')};
 document.querySelectorAll('nav [data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.body.dataset.v=view;
   document.querySelectorAll('nav [data-v]').forEach(x=>x.classList.toggle('on',x===b));
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));heroSet();scrollTo(0,0)});
@@ -426,7 +430,8 @@ async function runSavings(){
 function renderSav(){
   const P=SET.savings||[];
   $('plist').innerHTML=P.length?P.map(p=>{const paid=sum([...E.values()].filter(e=>e.k==='sav'&&e.pid===p.id));
-    return `<div class="ri"><span>${esc(p.n)}<small>매달 ${+p.day}일 ${won(p.a)}원 · ${+p.mon}개월</small></span><b>${won(paid)}원</b><button type="button" data-pdel="${esc(p.id)}" aria-label="삭제">삭제</button></div>`}).join(''):'<p class="note" style="border:0;padding:8px 2px;margin:0;background:none">아직 없어요. 아래에 상품을 추가하면 매달 넣는 돈이 자동으로 적혀요.</p>';
+    const goal=+p.a*+p.mon,cnt=[...E.values()].filter(e=>e.k==='sav'&&e.pid===p.id).length;
+    return `<div class="ri"><span>${esc(p.n)}<small>매달 ${+p.day}일 ${won(p.a)}원 · ${+p.mon}개월</small><small>${cnt}회 넣음 · 만기 ${won(goal)}원</small><div class="pg"><i style="width:${goal?Math.min(100,paid/goal*100):0}%"></i></div></span><b>${won(paid)}원</b><button type="button" data-pdel="${esc(p.id)}" aria-label="삭제">삭제</button></div>`}).join(''):'<p class="note" style="border:0;padding:8px 2px;margin:0;background:none">아직 없어요. 아래에 상품을 추가하면 매달 넣는 돈이 자동으로 적혀요.</p>';
 }
 {const n=new Date();let o='';for(let i=-36;i<=12;i++){const d=new Date(n.getFullYear(),n.getMonth()+i,1),v=ymOf(d);o+=`<option value="${v}">${d.getFullYear()}.${d.getMonth()+1}월 시작</option>`}$('ps').innerHTML=o;$('ps').value=ymOf(n)}
 document.querySelectorAll('#pa').forEach(el=>el.addEventListener('input',()=>numFmt(el)));
