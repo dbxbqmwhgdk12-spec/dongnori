@@ -271,7 +271,7 @@ nav button.on{color:var(--ink)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script>
-{const V='16';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
+{const V='17';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -346,7 +346,7 @@ function listHTML(rows,emptyMsg,full){
     const dt=new Date(d+'T00:00');const wd='일월화수목금토'[dt.getDay()];
     return `<div class="day"><span>${full?(+d.slice(0,4)!==Y?d.slice(0,4)+'년 ':'')+(+d.slice(5,7))+'월 ':''}${+d.slice(8)}일 ${wd}요일</span><span>${won(sum(g[d]))}원</span></div>`+
     g[d].map(e=>{const ci=CATS.indexOf(e.c);const col=e.k==='in'||e.k==='int'?'var(--mint)':e.k==='sav'?'#ffd166':(COL[ci]||'#b6a6c4');
-      return `<button class="it" data-id="${esc(e.id)}"><span class="dot" style="background:${col}">${esc((e.c||'?').slice(0,1))}</span><span class="tx"><b>${esc(e.k==='sav'?e.c:(e.m||e.c))}</b><small>${esc(e.k==='sav'?(e.m||'적금'):e.c)}${e.p?' · '+esc(e.p):''}</small></span><span class="am ${e.k==='in'||e.k==='int'?'pos':''}">${e.k==='in'||e.k==='int'?'+':''}${won(e.a)}원</span></button>`}).join('')
+      return `<button class="it" data-id="${esc(e.id)}"><span class="dot" style="background:${col}">${esc((e.c||'?').slice(0,1))}</span><span class="tx"><b>${esc(e.k==='sav'?(e.c==='기타 적금'?'자유적금':e.c):(e.m||e.c))}</b><small>${esc(e.k==='sav'?(e.m||'적금'):e.c)}${e.p?' · '+esc(e.p):''}</small></span><span class="am ${e.k==='in'||e.k==='int'?'pos':''}">${e.k==='in'||e.k==='int'?'+':''}${won(e.a)}원</span></button>`}).join('')
   }).join('');
 }
 
@@ -354,10 +354,10 @@ function listHTML(rows,emptyMsg,full){
 function chips(el,arr,cur,set){el.innerHTML=arr.map(n=>`<button type="button" class="${n===cur?'on':''}">${esc(n)}</button>`).join('');
   [...el.children].forEach((b,i)=>b.onclick=()=>{set(arr[i]);[...el.children].forEach(x=>x.classList.toggle('on',x===b))})}
 function setKind(k){fk=k;document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
-  const SP=(SET.savings||[]).map(x=>x.n).filter(Boolean);const arr=k==='in'?INS:k==='sav'?(SP.length?[...new Set([...SP,'기타 적금'])]:['기타 적금']):CATS; if(!arr.includes(fc))fc=arr[0];
+  const SP=(SET.savings||[]).map(x=>x.n).filter(Boolean);const arr=k==='in'?INS:k==='sav'?(SP.length?[...new Set([...SP,'자유적금'])]:['자유적금']):CATS; if(!arr.includes(fc))fc=arr[0];
   chips($('fc'),arr,fc,v=>fc=v);$('fcl').textContent=k==='sav'?'적금 상품':k==='in'?'항목':'카테고리'; $('fpw').style.display=k==='out'?'':'none';chips($('fp'),PAYS,fp,v=>fp=v)}
 function open(e,k){
-  edit=e||null; fc=e?e.c:''; fp=e?e.p:(lastPay()||PAYS[1]);
+  edit=e||null; fc=e?(e.c==='기타 적금'?'자유적금':e.c):''; fp=e?e.p:(lastPay()||PAYS[1]);
   setKind(e?(e.k==='int'?'sav':e.k):(k||'out'));
   $('fa').value=e?won(e.a):'';
   const td=today(); $('fd').value=e?e.d:(td.startsWith(ym(Y,M))?td:ym(Y,M)+'-01');
