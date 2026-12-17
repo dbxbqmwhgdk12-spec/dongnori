@@ -132,7 +132,7 @@ h2,.mon b,.btn,nav button,.seg button,.chips button{font-family:var(--n);font-we
 .yrl{margin-top:6px}
 .yr i.z{visibility:hidden}
 .ybox{padding:6px 10px}
-.subtabs{display:grid;grid-template-columns:1fr 1fr;background:#fff;border:2px solid var(--line);border-radius:16px;padding:4px;margin-bottom:6px}
+.subtabs{display:grid;grid-template-columns:1fr 1fr 1fr;background:#fff;border:2px solid var(--line);border-radius:16px;padding:4px;margin-bottom:6px}
 .subtabs button{min-height:42px;border-radius:12px;font:400 17px var(--n);color:var(--mute)}
 .subtabs button.on{background:var(--yel);color:var(--ink)}
 body[data-v=more] .hero{display:none}
@@ -189,7 +189,15 @@ nav button.on{color:var(--ink)}
 </div></header>
 <div class="wrap">
 
-  <section class="view on" id="v-list"><div class="subtabs"><button type="button" data-sub="out" class="on">지출</button><button type="button" data-sub="in">입금</button></div><div id="list"></div><div id="ilist" hidden></div></section>
+  <section class="view on" id="v-list"><div class="subtabs"><button type="button" data-sub="out" class="on">총 지출</button><button type="button" data-sub="rec">정기지출</button><button type="button" data-sub="in">입금</button></div><div id="list"></div><div id="rpane" hidden>
+    <div class="ybox" id="rlist"></div>
+    <form class="ybox rform" id="rform" autocomplete="off">
+      <input id="rn" class="in2" placeholder="이름 (예: 월세, 통신비)" maxlength="40" required>
+      <div class="r2"><input id="ra" class="in2" inputmode="numeric" placeholder="금액" required><input id="rd" class="in2" inputmode="numeric" placeholder="매달 며칠" maxlength="2" required></div>
+      <div class="r2"><select id="rc" class="in2"></select><select id="rp" class="in2"></select></div>
+      <button class="btn" style="margin:8px 0 0">정기 지출 추가</button>
+    </form>
+</div><div id="ilist" hidden></div></section>
 
   <section class="view" id="v-stat">
     <h2>카테고리별 지출</h2><div id="cats"></div>
@@ -199,14 +207,6 @@ nav button.on{color:var(--ink)}
 
 
   <section class="view" id="v-more">
-    <h2>정기 지출</h2>
-    <div class="ybox" id="rlist"></div>
-    <form class="ybox rform" id="rform" autocomplete="off">
-      <input id="rn" class="in2" placeholder="이름 (예: 월세, 통신비)" maxlength="40" required>
-      <div class="r2"><input id="ra" class="in2" inputmode="numeric" placeholder="금액" required><input id="rd" class="in2" inputmode="numeric" placeholder="매달 며칠" maxlength="2" required></div>
-      <div class="r2"><select id="rc" class="in2"></select><select id="rp" class="in2"></select></div>
-      <button class="btn" style="margin:8px 0 0">정기 지출 추가</button>
-    </form>
     <h2>엑셀로 내보내기</h2>
     <button class="btn" id="exp">엑셀 파일 저장</button>
     <h2>엑셀에서 가져오기</h2>
@@ -245,7 +245,7 @@ nav button.on{color:var(--ink)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script>
-{const V='6';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
+{const V='7';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -342,8 +342,8 @@ $('fdel').onclick=async()=>{if(!edit)return;const e=edit;close();await del(e.id)
 document.addEventListener('click',e=>{const b=e.target.closest('.it');if(b){const x=E.get(b.dataset.id);if(x)open(x)}});
 $('ytab').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;M=+b.dataset.m;render();document.querySelector('nav [data-v=list]').click()});
 let sub='out';
-document.querySelectorAll('.subtabs button').forEach(b=>b.onclick=()=>{sub=b.dataset.sub;document.querySelectorAll('.subtabs button').forEach(x=>x.classList.toggle('on',x===b));$('list').hidden=sub!=='out';$('ilist').hidden=sub!=='in'});
-$('add').onclick=()=>open(null,view==='list'?sub:'out');
+document.querySelectorAll('.subtabs button').forEach(b=>b.onclick=()=>{sub=b.dataset.sub;document.querySelectorAll('.subtabs button').forEach(x=>x.classList.toggle('on',x===b));$('list').hidden=sub!=='out';$('rpane').hidden=sub!=='rec';$('ilist').hidden=sub!=='in'});
+$('add').onclick=()=>{if(view==='list'&&sub==='rec'){$('rn').focus();$('rform').scrollIntoView({block:'center'});return}open(null,view==='list'?sub:'out')};
 document.querySelectorAll('nav [data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.body.dataset.v=view;
   document.querySelectorAll('nav [data-v]').forEach(x=>x.classList.toggle('on',x===b));
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));scrollTo(0,0)});
