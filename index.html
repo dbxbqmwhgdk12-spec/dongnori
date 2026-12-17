@@ -253,6 +253,7 @@ nav button.on{color:var(--ink)}
   <div class="seg"><button type="button" data-k="out" class="on">지출</button><button type="button" data-k="in">입금</button><button type="button" data-k="sav">적금</button></div>
   <div class="amt"><input id="fa" inputmode="numeric" placeholder="0" aria-label="금액"><span>원</span></div>
   <label class="f" for="fd">날짜</label><input type="date" id="fd" class="in2">
+  <div class="subtabs st2" id="fsw" style="display:none;margin-top:10px"><button type="button" data-dir="in" class="on">넣기</button><button type="button" data-dir="out">빼기</button></div>
   <label class="f" id="fcl">카테고리</label><div class="chips" id="fc"></div>
   <div id="fpw"><label class="f">결제수단</label><div class="chips" id="fp"></div></div>
   <label class="f" for="fm">메모</label><input id="fm" class="in2" placeholder="예: 점심, 친구랑">
@@ -270,7 +271,7 @@ nav button.on{color:var(--ink)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script>
-{const V='19';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
+{const V='20';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -283,6 +284,7 @@ const CATS=['장보기','외식','카페·간식','교통','주거·관리비','
 const COL=['#9be3c6','#ff8fa3','#f5c27a','#8ec5ff','#c9a7ff','#ff9f7a','#f7a8d8','#b5e48c','#7ad7e0','#ffd166','#a0a6ff','#e8b4a0','#b6a6c4'];
 const PAYS=['신용카드','체크카드','현금','계좌이체','간편결제'];
 const INS=['월급','기타 수입'];
+const FREE='비상금',isFree=c=>c==='기타 적금'||c==='자유적금'||c===FREE,cname=c=>isFree(c)?FREE:c,net=a=>sum(a.filter(e=>e.k==='sav'))-sum(a.filter(e=>e.k==='wd'));
 const LSK='gagyebu.entries.v1';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -292,7 +294,7 @@ const ym=(y,m)=>y+'-'+String(m).padStart(2,'0');
 
 let E=new Map(), coll=null, mode='local', SET={budgets:{},recurring:[],savings:[]};
 const t0=new Date(); let Y=t0.getFullYear(), M=t0.getMonth()+1;
-let view='list', edit=null, fk='out', fc='', fp='';
+let view='list', edit=null, fk='out', fc='', fp='', fdir='in';
 
 function loadLocal(){try{const a=JSON.parse(localStorage.getItem(LSK)||'[]');E=new Map(a.map(e=>[e.id,e]))}catch(e){}}
 function saveLocal(){try{localStorage.setItem(LSK,JSON.stringify([...E.values()]))}catch(e){}}
@@ -307,11 +309,11 @@ function render(){
   const so=sum(out), si=sum(inn);
   const all=[...E.values()];
   const ta=sum(all.filter(e=>e.k==='in'))-sum(all.filter(e=>e.k==='out'))+sum(all.filter(e=>e.k==='int'));
-  const sav=sum(all.filter(e=>e.k==='sav')), ours=ta-sav;
+  const sav=net(all), ours=ta-sav;
   HV={ours,sav,si,so};heroSet();
   $('list').innerHTML=listHTML(out,'아직 이번 달 지출 기록이 없어요.<br>아래 + 버튼으로 첫 지출을 적어 보세요.');
   $('ilist').innerHTML=listHTML(inn,'이번 달 입금 기록이 없어요.');
-  const sv=all.filter(e=>e.k==='sav'||e.k==='int').sort((a,b)=>b.d.localeCompare(a.d)||b.t-a.t);
+  const sv=all.filter(e=>e.k==='sav'||e.k==='wd'||e.k==='int').sort((a,b)=>b.d.localeCompare(a.d)||b.t-a.t);
   $('slist').innerHTML=listHTML(sv,'아직 적금 기록이 없어요.<br>위에 적금 상품을 추가하면 매달 자동으로 적혀요.',true);
   // stats
   const catHTML=(rows,tot,empty)=>{const by=CATS.map((n,i)=>({n,c:COL[i],v:sum(rows.filter(e=>e.c===n))})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
@@ -343,9 +345,9 @@ function listHTML(rows,emptyMsg,full){
   const g={};rows.forEach(e=>(g[e.d]=g[e.d]||[]).push(e));
   return Object.keys(g).map(d=>{
     const dt=new Date(d+'T00:00');const wd='일월화수목금토'[dt.getDay()];
-    return `<div class="day"><span>${full?(+d.slice(0,4)!==Y?d.slice(0,4)+'년 ':'')+(+d.slice(5,7))+'월 ':''}${+d.slice(8)}일 ${wd}요일</span><span>${won(sum(g[d]))}원</span></div>`+
-    g[d].map(e=>{const ci=CATS.indexOf(e.c);const col=e.k==='in'||e.k==='int'?'var(--mint)':e.k==='sav'?'#ffd166':(COL[ci]||'#b6a6c4');
-      return `<button class="it" data-id="${esc(e.id)}"><span class="dot" style="background:${col}">${esc((e.c||'?').slice(0,1))}</span><span class="tx"><b>${esc(e.k==='sav'?(e.c==='기타 적금'?'자유적금':e.c):(e.m||e.c))}</b><small>${esc(e.k==='sav'?(e.m||'적금'):e.c)}${e.p?' · '+esc(e.p):''}</small></span><span class="am ${e.k==='in'||e.k==='int'?'pos':''}">${e.k==='in'||e.k==='int'?'+':''}${won(e.a)}원</span></button>`}).join('')
+    return `<div class="day"><span>${full?(+d.slice(0,4)!==Y?d.slice(0,4)+'년 ':'')+(+d.slice(5,7))+'월 ':''}${+d.slice(8)}일 ${wd}요일</span><span>${won(g[d].reduce((t,e)=>t+(e.k==='wd'?-1:1)*(+e.a||0),0))}원</span></div>`+
+    g[d].map(e=>{const ci=CATS.indexOf(e.c);const col=e.k==='in'||e.k==='int'?'var(--mint)':e.k==='sav'?'#ffd166':e.k==='wd'?'#ff8fa3':(COL[ci]||'#b6a6c4');
+      return `<button class="it" data-id="${esc(e.id)}">${(()=>{const S=e.k==='sav'||e.k==='wd',nm=S?cname(e.c):e.c;return `<span class="dot" style="background:${col}">${esc((nm||'?').slice(0,1))}</span><span class="tx"><b>${esc(S?nm:(e.m||e.c))}</b><small>${esc(S?(e.k==='wd'?'뺌'+(e.m?' · '+e.m:''):(e.m||'넣음')):e.c)}${e.p?' · '+esc(e.p):''}</small></span><span class="am ${e.k==='in'||e.k==='int'?'pos':e.k==='wd'?'neg':''}">${e.k==='in'||e.k==='int'?'+':e.k==='wd'?'−':''}${won(e.a)}원</span>`})()}</button>`}).join('')
   }).join('');
 }
 
@@ -353,11 +355,11 @@ function listHTML(rows,emptyMsg,full){
 function chips(el,arr,cur,set){el.innerHTML=arr.map(n=>`<button type="button" class="${n===cur?'on':''}">${esc(n)}</button>`).join('');
   [...el.children].forEach((b,i)=>b.onclick=()=>{set(arr[i]);[...el.children].forEach(x=>x.classList.toggle('on',x===b))})}
 function setKind(k){fk=k;document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
-  const SP=(SET.savings||[]).map(x=>x.n).filter(Boolean);const arr=k==='in'?INS:k==='sav'?(SP.length?[...new Set([...SP,'자유적금'])]:['자유적금']):CATS; if(!arr.includes(fc))fc=arr[0];
-  chips($('fc'),arr,fc,v=>fc=v);$('fcl').textContent=k==='sav'?'적금 상품':k==='in'?'항목':'카테고리'; $('fpw').style.display=k==='out'?'':'none';chips($('fp'),PAYS,fp,v=>fp=v)}
+  const SP=(SET.savings||[]).map(x=>x.n).filter(Boolean);const arr=k==='in'?INS:k==='sav'?(SP.length?[FREE,...SP.filter(x=>x!==FREE)]:[FREE]):CATS; if(!arr.includes(fc))fc=arr[0];
+  $('fsw').style.display=k==='sav'?'':'none';[...$('fsw').children].forEach(b=>b.classList.toggle('on',b.dataset.dir===fdir));chips($('fc'),arr,fc,v=>fc=v);$('fcl').textContent=k==='sav'?'적금 상품':k==='in'?'항목':'카테고리'; $('fpw').style.display=k==='out'?'':'none';chips($('fp'),PAYS,fp,v=>fp=v)}
 function open(e,k){
-  edit=e||null; fc=e?(e.c==='기타 적금'?'자유적금':e.c):''; fp=e?e.p:(lastPay()||PAYS[1]);
-  setKind(e?(e.k==='int'?'sav':e.k):(k||'out'));
+  edit=e||null; fc=e?cname(e.c):''; fdir=e&&e.k==='wd'?'out':'in'; fp=e?e.p:(lastPay()||PAYS[1]);
+  setKind(e?(e.k==='int'||e.k==='wd'?'sav':e.k):(k||'out'));
   $('fa').value=e?won(e.a):'';
   const td=today(); $('fd').value=e?e.d:(td.startsWith(ym(Y,M))?td:ym(Y,M)+'-01');
   $('fm').value=e?e.m||'':'';
@@ -368,11 +370,12 @@ function lastPay(){let b=null;for(const e of E.values())if(e.k==='out'&&(!b||e.t
 function close(){$('sheet').classList.remove('on')}
 $('fa').oninput=e=>{const v=e.target.value.replace(/[^\d]/g,'');e.target.value=v?(+v).toLocaleString('ko-KR'):''};
 document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>setKind(b.dataset.k));
+[...$('fsw').children].forEach(b=>b.onclick=()=>{fdir=b.dataset.dir;[...$('fsw').children].forEach(x=>x.classList.toggle('on',x===b))});
 $('fx').onclick=close; $('sheet').onclick=e=>{if(e.target.id==='sheet')close()};
 $('form').onsubmit=async ev=>{ev.preventDefault();
   const a=+$('fa').value.replace(/[^\d]/g,''); const d=$('fd').value;
   if(!a){toast('금액을 적어 주세요');return} if(!d){toast('날짜를 골라 주세요');return}
-  const e={...(edit||{}),id:edit?edit.id:('e'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)),k:fk,d,a,c:fc,p:fk==='out'?fp:'',m:$('fm').value.trim().slice(0,200),t:edit?edit.t:Date.now()};
+  const e={...(edit||{}),id:edit?edit.id:('e'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)),k:fk==='sav'&&fdir==='out'?'wd':fk,d,a,c:fc,p:fk==='out'?fp:'',m:$('fm').value.trim().slice(0,200),t:edit?edit.t:Date.now()};
   if(fk==='sav'){const pr=(SET.savings||[]).find(x=>x.n===fc);if(pr)e.pid=pr.id;else delete e.pid}
   close(); await put(e); toast(edit?'고쳤어요':'저장했어요');
 };
@@ -437,9 +440,9 @@ async function runSavings(){
 }
 function renderSav(){
   const P=SET.savings||[];
-  const fe=[...E.values()].filter(e=>e.k==='sav'&&!e.pid),fsum=sum(fe);
-  const free=fe.length?`<div class="ri"><span>자유적금<small>토스 금고</small><small>${fe.length}회 넣음</small></span><b>${won(fsum)}원</b></div>`:'';
-  $('plist').innerHTML=(P.length||fe.length)?free+P.map(p=>{const paid=sum([...E.values()].filter(e=>e.k==='sav'&&e.pid===p.id));
+  const fe=[...E.values()].filter(e=>(e.k==='sav'||e.k==='wd')&&!e.pid),fi=sum(fe.filter(e=>e.k==='sav')),fo=sum(fe.filter(e=>e.k==='wd'));
+  const free=fe.length?`<div class="ri"><span>${FREE}<small>토스 금고</small><small>넣은 돈 ${won(fi)}원${fo?` · 뺀 돈 ${won(fo)}원`:''}</small></span><b>${won(fi-fo)}원</b></div>`:'';
+  $('plist').innerHTML=(P.length||fe.length)?free+P.map(p=>{const paid=net([...E.values()].filter(e=>e.pid===p.id));
     const fr=p.ty==='free',goal=fr?+p.goal||0:+p.a*+p.mon,cnt=[...E.values()].filter(e=>e.k==='sav'&&e.pid===p.id).length;
     return `<div class="ri"><span>${esc(p.n)}<small>${fr?'자율 · 원할 때 직접 넣기':`정기 · 매달 ${+p.day}일 ${won(p.a)}원`}</small><small>${fr?cnt+'회 넣음':cnt+'/'+(+p.mon)+'회'}${goal?` · ${fr?'목표':'만기'} ${won(goal)}원`:''}</small>${goal?`<div class="pg"><i style="width:${Math.min(100,paid/goal*100)}%"></i></div>`:''}</span><b>${won(paid)}원</b><button type="button" data-pdel="${esc(p.id)}" aria-label="삭제">삭제</button></div>`}).join(''):'<p class="note" style="border:0;padding:8px 2px;margin:0;background:none">아직 없어요. 아래에 정기 적금을 추가하면 매달 자동으로 적혀요. 자유적금은 + 버튼에서 적금을 골라 적으면 여기에 모여요.</p>';
 }
@@ -484,8 +487,8 @@ $('exp').onclick=async()=>{
     XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['날짜','금액','카테고리','결제수단','메모'],...r]),m+'월 지출')}
   const ir=[...E.values()].filter(e=>e.k==='in'&&e.d.startsWith(Y+'-')).sort((a,b)=>a.d.localeCompare(b.d)).map(e=>[e.d,e.a,e.c,e.m||'']);
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['날짜','금액','항목','메모'],...ir]),'입금내역');
-  const svr=[...E.values()].filter(e=>e.k==='sav'||e.k==='int').sort((a,b)=>a.d.localeCompare(b.d)).map(e=>[e.d,e.a,e.k==='int'?'이자':'납입',e.m||'']);
-  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['날짜','금액','구분','메모'],...svr]),'적금내역');
+  const svr=[...E.values()].filter(e=>e.k==='sav'||e.k==='wd').sort((a,b)=>a.d.localeCompare(b.d)).map(e=>[e.d,e.a,e.k==='wd'?'빼기':'넣기',cname(e.c),e.m||'']);
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['날짜','금액','구분','상품','메모'],...svr]),'적금내역');
   const hd=['카테고리',...Array.from({length:12},(_,i)=>ym(Y,i+1)),'합계'];
   const cr=CATS.map(c=>{const v=Array.from({length:12},(_,i)=>sum(monthRows(Y,i+1,'out').filter(e=>e.c===c)));return [c,...v,v.reduce((a,b)=>a+b,0)]});
   const to=Array.from({length:12},(_,i)=>sum(monthRows(Y,i+1,'out'))), ti=Array.from({length:12},(_,i)=>sum(monthRows(Y,i+1,'in')));
@@ -507,7 +510,7 @@ $('imp').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f
     for(const name of wb.SheetNames){const isOut=/^\d+월 지출$/.test(name),isIn=name==='입금내역',isSv=name==='적금내역';if(!isOut&&!isIn&&!isSv)continue;
       const rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:''}).slice(1);
       for(const r of rows){const d=dstr(r[0]),a=+String(r[1]).replace(/[^\d.-]/g,'');if(!d||!a)continue;
-        add.push(isSv?{k:r[2]==='이자'?'int':'sav',d,a,c:r[2]==='이자'?'이자':'납입',p:'',m:String(r[3]||'')}:isOut?{k:'out',d,a,c:CATS.includes(r[2])?r[2]:'기타',p:PAYS.includes(r[3])?r[3]:'',m:String(r[4]||'')}:{k:'in',d,a,c:INS.includes(r[2])?r[2]:'기타 수입',p:'',m:String(r[3]||'')})}}
+        add.push(isSv?(()=>{const c=cname(String(r[3]||FREE)),pr=(SET.savings||[]).find(x=>x.n===c),o={k:r[2]==='빼기'?'wd':'sav',d,a,c,p:'',m:String(r[4]||'')};if(pr)o.pid=pr.id;return o})():isOut?{k:'out',d,a,c:CATS.includes(r[2])?r[2]:'기타',p:PAYS.includes(r[3])?r[3]:'',m:String(r[4]||'')}:{k:'in',d,a,c:INS.includes(r[2])?r[2]:'기타 수입',p:'',m:String(r[3]||'')})}}
     if(!add.length){toast('가져올 기록을 찾지 못했어요');return}
     for(const e of add){e.id='e'+Date.now().toString(36)+(n++).toString(36)+Math.random().toString(36).slice(2,5);e.t=Date.now();e.m=e.m.slice(0,200);await put(e)}
     toast(add.length+'건을 가져왔어요')
