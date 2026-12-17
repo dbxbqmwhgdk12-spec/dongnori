@@ -132,6 +132,13 @@ h2,.mon b,.btn,nav button,.seg button,.chips button{font-family:var(--n);font-we
 .yrl{margin-top:6px}
 .yr i.z{visibility:hidden}
 .ybox{padding:6px 10px}
+.rform,#bform{padding:12px;margin-top:8px}.rform .in2{margin:4px 0}.r2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+select.in2{appearance:none;-webkit-appearance:none}
+.ri{display:flex;align-items:center;gap:8px;padding:10px 2px;border-bottom:1px dashed #e6d8c8}.ri:last-child{border-bottom:0}
+.ri span{flex:1}.ri small{color:var(--mute);font-size:14px;display:block}.ri button{min-width:44px;min-height:40px;color:var(--neg)}
+.bi{display:grid;grid-template-columns:6.5em minmax(0,1fr) auto;align-items:center;gap:8px;padding:4px 0}.bi input{min-height:40px;text-align:end}
+.bud{grid-column:1/-1;font-size:14px;color:var(--mute);margin:-4px 0 4px;text-align:end}.bud.over{color:var(--neg)}
+.bar i.over{background:var(--neg)!important}
 .pin{font:400 34px var(--n);letter-spacing:.5em;text-align:center;min-height:64px;margin:14px 0 4px}
 .mr{display:grid;grid-template-columns:2.6em repeat(3,minmax(0,1fr));gap:6px;align-items:center;width:100%;padding:9px 4px;border-bottom:1px dashed #e6d8c8;text-align:end;font:400 15px var(--n);font-variant-numeric:tabular-nums}
 .mr b{text-align:start;font-weight:400}.mr span{overflow-wrap:anywhere}
@@ -191,6 +198,16 @@ nav button.on{color:var(--ink)}
   </section>
 
   <section class="view" id="v-more">
+    <h2>정기 지출</h2>
+    <div class="ybox" id="rlist"></div>
+    <form class="ybox rform" id="rform" autocomplete="off">
+      <input id="rn" class="in2" placeholder="이름 (예: 월세, 통신비)" maxlength="40" required>
+      <div class="r2"><input id="ra" class="in2" inputmode="numeric" placeholder="금액" required><input id="rd" class="in2" inputmode="numeric" placeholder="매달 며칠" maxlength="2" required></div>
+      <div class="r2"><select id="rc" class="in2"></select><select id="rp" class="in2"></select></div>
+      <button class="btn" style="margin:8px 0 0">정기 지출 추가</button>
+    </form>
+    <h2>카테고리별 한 달 예산</h2>
+    <form class="ybox" id="bform"><div id="blist"></div><button class="btn" style="margin:10px 0 0">예산 저장</button></form>
     <h2>엑셀로 내보내기</h2>
     <button class="btn" id="exp">엑셀 파일 저장</button>
     <h2>엑셀에서 가져오기</h2>
@@ -247,7 +264,7 @@ const won=n=>Math.round(n).toLocaleString('ko-KR');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const ym=(y,m)=>y+'-'+String(m).padStart(2,'0');
 
-let E=new Map(), coll=null, mode='local';
+let E=new Map(), coll=null, mode='local', SET={budgets:{},recurring:[]};
 const t0=new Date(); let Y=t0.getFullYear(), M=t0.getMonth()+1;
 let view='list', edit=null, fk='out', fc='', fp='';
 
@@ -270,9 +287,10 @@ function render(){
   $('list').innerHTML=listHTML(out,'아직 이번 달 지출 기록이 없어요.<br>아래 + 버튼으로 첫 지출을 적어 보세요.');
   $('ilist').innerHTML=listHTML(inn,'이번 달 입금 기록이 없어요.');
   // stats
-  const by=CATS.map((n,i)=>({n,c:COL[i],v:sum(out.filter(e=>e.c===n))})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+  const BG=(SET.budgets||{});const by=CATS.map((n,i)=>({n,c:COL[i],v:sum(out.filter(e=>e.c===n)),b:+BG[n]||0})).filter(x=>x.v>0||x.b>0).sort((a,b)=>b.v-a.v||b.b-a.b);
   const mx=Math.max(1,...by.map(x=>x.v));
-  $('cats').innerHTML=by.length?by.map(x=>`<div class="bar"><span>${esc(x.n)}</span><i style="width:${x.v/mx*100}%;background:${x.c}"></i><span>${won(x.v)}원 <em class="pc">${Math.round(x.v/so*100)}%</em></span></div>`).join(''):'<p class="note">이번 달 지출이 없어요.</p>';
+  $('cats').innerHTML=by.length?by.map(x=>{const ov=x.b&&x.v>x.b;const w=x.b?Math.min(x.v/x.b,1)*100:x.v/mx*100;return `<div class="bar"><span>${esc(x.n)}</span><i class="${ov?'over':''}" style="width:${w}%;background:${x.c}"></i><span class="${ov?'neg':''}">${won(x.v)}원 <em class="pc">${so?Math.round(x.v/so*100):0}%</em></span>${x.b?`<div class="bud ${ov?'over':''}">예산 ${won(x.b)}원 중 ${Math.round(x.v/x.b*100)}%${ov?` · ${won(x.v-x.b)}원 초과`:` · ${won(x.b-x.v)}원 남음`}</div>`:''}</div>`}).join(''):'<p class="note">이번 달 지출이 없어요.</p>';
+  renderSet();
   const bp=PAYS.map(n=>({n,v:sum(out.filter(e=>e.p===n))})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
   const mp=Math.max(1,...bp.map(x=>x.v));
   if($('pays'))$('pays').innerHTML=bp.length?bp.map(x=>`<div class="bar"><span>${esc(x.n)}</span><i style="width:${x.v/mp*100}%;background:var(--dusk)"></i><span>${won(x.v)}</span></div>`).join(''):'<p class="note">-</p>';
@@ -329,10 +347,49 @@ document.querySelectorAll('nav [data-v]').forEach(b=>b.onclick=()=>{view=b.datas
 $('prev').onclick=()=>{M--;if(M<1){M=12;Y--}render()};
 $('next').onclick=()=>{M++;if(M>12){M=1;Y++}render()};
 
-// storage
+// settings UI
+$('rc').innerHTML=CATS.map(c=>`<option>${esc(c)}</option>`).join('');$('rp').innerHTML=PAYS.map(c=>`<option>${esc(c)}</option>`).join('');$('rc').value='주거·관리비';$('rp').value='계좌이체';
+$('blist').innerHTML=CATS.map((c,i)=>`<label class="bi"><span>${esc(c)}</span><input class="in2" inputmode="numeric" data-b="${i}" placeholder="예산 없음"><span>원</span></label>`).join('');
+const numFmt=el=>{const v=el.value.replace(/[^\d]/g,'');el.value=v?(+v).toLocaleString('ko-KR'):''};
+document.querySelectorAll('#blist input,#ra').forEach(el=>el.addEventListener('input',()=>numFmt(el)));
+let bDirty=false;$('blist').addEventListener('input',()=>bDirty=true);
+function renderSet(){
+  const R=SET.recurring||[];
+  $('rlist').innerHTML=R.length?R.map(r=>`<div class="ri"><span>${esc(r.n)}<small>매달 ${+r.day}일 · ${esc(r.c)} · ${esc(r.p||'')}</small></span><b>${won(r.a)}원</b><button type="button" data-rdel="${esc(r.id)}" aria-label="삭제">삭제</button></div>`).join(''):'<p class="note" style="border:0;padding:8px 2px;margin:0;background:none">아직 없어요. 아래에서 추가하면 매달 그날 지출로 자동 기록돼요.</p>';
+  if(!bDirty)document.querySelectorAll('#blist input').forEach(el=>{const v=+(SET.budgets||{})[CATS[+el.dataset.b]]||0;el.value=v?won(v):''});
+}
 let fdb=null;
 async function put(e){E.set(e.id,e);render();
   try{await setDoc(doc(fdb,'entries',e.id),e)}catch(x){toast(x&&x.code==='permission-denied'?'기록 권한이 없어요. 허용된 이메일인지 확인해 주세요':'저장에 실패했어요. 다시 해 주세요')}}
+async function saveSet(){try{await setDoc(doc(fdb,'settings','main'),SET)}catch(x){toast(x&&x.code==='permission-denied'?'설정 저장 권한이 없어요. Firebase 규칙을 바꿔 주세요':'설정 저장에 실패했어요')}}
+const ymOf=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+async function runRecurring(){
+  const now=new Date(),cur=ymOf(now);let changed=false;
+  for(const r of (SET.recurring||[])){
+    let [y,m]=(r.last?r.last:r.start).split('-').map(Number);if(r.last){m++;if(m>12){m=1;y++}}
+    while(true){const k=y+'-'+String(m).padStart(2,'0');if(k>cur)break;
+      const dim=new Date(y,m,0).getDate(),day=Math.min(+r.day,dim);
+      if(k===cur&&now.getDate()<day)break;
+      const id='r_'+r.id+'_'+k;
+      if(!E.has(id))await put({id,k:'out',d:k+'-'+String(day).padStart(2,'0'),a:+r.a,c:r.c,p:r.p||'',m:r.n,t:Date.now(),r:r.id});
+      r.last=k;changed=true;m++;if(m>12){m=1;y++}}
+  }
+  if(changed)await saveSet();
+}
+$('rform').onsubmit=async ev=>{ev.preventDefault();
+  const a=+$('ra').value.replace(/[^\d]/g,''),day=+$('rd').value.replace(/[^\d]/g,'');
+  if(!a){toast('금액을 적어 주세요');return}if(!(day>=1&&day<=31)){toast('날짜는 1~31 사이로 적어 주세요');return}
+  const now=new Date();
+  SET.recurring=[...(SET.recurring||[]),{id:Date.now().toString(36),n:$('rn').value.trim().slice(0,40),a,day,c:$('rc').value,p:$('rp').value,start:ymOf(now)}];
+  $('rn').value='';$('ra').value='';$('rd').value='';
+  await saveSet();await runRecurring();render();toast('정기 지출을 추가했어요');
+};
+$('rlist').addEventListener('click',async e=>{const b=e.target.closest('[data-rdel]');if(!b)return;
+  if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='확인';setTimeout(()=>{b.dataset.ok='';b.textContent='삭제'},3000);return}
+  SET.recurring=(SET.recurring||[]).filter(r=>r.id!==b.dataset.rdel);await saveSet();render();toast('정기 지출을 지웠어요. 이미 적힌 기록은 그대로예요')});
+$('bform').onsubmit=async ev=>{ev.preventDefault();const B={};
+  document.querySelectorAll('#blist input').forEach(el=>{const v=+el.value.replace(/[^\d]/g,'');if(v)B[CATS[+el.dataset.b]]=v});
+  SET={...SET,budgets:B};bDirty=false;await saveSet();render();toast('예산을 저장했어요')};
 async function del(id){E.delete(id);render();
   try{await deleteDoc(doc(fdb,'entries',id))}catch(x){toast('삭제에 실패했어요')}}
 
@@ -391,10 +448,15 @@ else{
     if(!u){E=new Map();render();$('login').classList.add('on');$('sync').textContent='';return}
     $('login').classList.remove('on');$('sync').textContent='불러오는 중…';
     $('where').textContent='비밀코드로 들어왔어요. 이 폰에서는 로그아웃하기 전까지 다시 안 물어봐요. 한 사람이 적으면 다른 폰에도 바로 나타나요.';
-    unsub=onSnapshot(collection(fdb,'entries'),s=>{
-      E=new Map(s.docs.map(d=>[d.id,d.data()]));render();
+    let eOk=false,sOk=false,ran=false;const tryRun=()=>{if(eOk&&sOk&&!ran){ran=true;runRecurring().catch(()=>{})}};
+    const u1=onSnapshot(collection(fdb,'entries'),{includeMetadataChanges:false},s=>{
+      E=new Map(s.docs.map(d=>[d.id,d.data()]));render();if(!s.metadata.fromCache){eOk=true;tryRun()}
       $('sync').textContent='찬헌이와 나연이의 경제 습관';
     },x=>{$('sync').textContent=x.code==='permission-denied'?'허용되지 않은 계정이에요':'연결이 끊겼어요'});
+    const u2=onSnapshot(doc(fdb,'settings','main'),s=>{
+      const d=s.exists()?s.data():{};SET={budgets:d.budgets||{},recurring:(d.recurring||[]).map(r=>({...r}))};render();if(!s.metadata.fromCache){sOk=true;tryRun()}
+    },x=>{if(x.code==='permission-denied'){$('rlist').innerHTML='<p class="note" style="border:0;background:none">Firebase 규칙을 바꿔야 정기 지출과 예산을 쓸 수 있어요.</p>'}});
+    unsub=()=>{u1();u2()};
   });
 }
 }
