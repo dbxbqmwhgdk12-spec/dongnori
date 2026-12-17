@@ -214,14 +214,13 @@ nav button.on{color:var(--ink)}
 
 
   <section class="view" id="v-sav">
-    <div class="sv"><div><small>총 적금 (넣은 돈)</small><b id="sva">0원</b></div><div><small>받은 이자</small><b id="svi" class="pos">0원</b></div><div class="w"><small>적금 합계 (넣은 돈 + 이자)</small><b id="svt">0원</b></div></div>
+    <div class="sv"><div class="w"><small>총 적금</small><b id="sva">0원</b></div></div>
     <h2>내 적금 상품</h2>
     <div class="ybox" id="plist"></div>
     <form class="ybox rform" id="pform" autocomplete="off">
       <input id="pn" class="in2" placeholder="상품 이름 (예: 청년도약적금)" maxlength="40" required>
-      <div class="r2"><input id="pr" class="in2" inputmode="decimal" placeholder="연 이자율 %" required><input id="pa" class="in2" inputmode="numeric" placeholder="매달 넣는 돈" required></div>
-      <div class="r2"><input id="pd" class="in2" inputmode="numeric" placeholder="매달 며칠" maxlength="2" required><input id="pm" class="in2" inputmode="numeric" placeholder="기간 (개월, 예: 12)" maxlength="3" required></div>
-      <div class="r2"><input id="ps" class="in2" type="month" aria-label="시작한 달"><label class="chk"><input type="checkbox" id="pt">비과세 상품</label></div>
+      <div class="r2"><input id="pa" class="in2" inputmode="numeric" placeholder="매달 넣는 돈" required><input id="pd" class="in2" inputmode="numeric" placeholder="매달 며칠" maxlength="2" required></div>
+      <div class="r2"><input id="pm" class="in2" inputmode="numeric" placeholder="기간 (개월, 예: 12)" maxlength="3" required><input id="ps" class="in2" type="month" aria-label="시작한 달"></div>
       <button class="btn" style="margin:8px 0 0">적금 상품 추가</button>
     </form>
     <h2>적금 내역</h2><div id="slist"></div>
@@ -250,7 +249,7 @@ nav button.on{color:var(--ink)}
   <div class="seg"><button type="button" data-k="out" class="on">지출</button><button type="button" data-k="in">입금</button><button type="button" data-k="sav">적금</button></div>
   <div class="amt"><input id="fa" inputmode="numeric" placeholder="0" aria-label="금액"><span>원</span></div>
   <label class="f" for="fd">날짜</label><input type="date" id="fd" class="in2">
-  <label class="f">카테고리</label><div class="chips" id="fc"></div>
+  <label class="f" id="fcl">카테고리</label><div class="chips" id="fc"></div>
   <div id="fpw"><label class="f">결제수단</label><div class="chips" id="fp"></div></div>
   <label class="f" for="fm">메모</label><input id="fm" class="in2" placeholder="예: 점심, 친구랑">
   <div class="acts"><button type="button" class="del" id="fdel">삭제</button><button class="btn" style="margin:0" id="fsave">저장</button></div>
@@ -267,7 +266,7 @@ nav button.on{color:var(--ink)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script>
-{const V='10';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
+{const V='11';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -280,7 +279,6 @@ const CATS=['장보기','외식','카페·간식','교통','주거·관리비','
 const COL=['#9be3c6','#ff8fa3','#f5c27a','#8ec5ff','#c9a7ff','#ff9f7a','#f7a8d8','#b5e48c','#7ad7e0','#ffd166','#a0a6ff','#e8b4a0','#b6a6c4'];
 const PAYS=['신용카드','체크카드','현금','계좌이체','간편결제'];
 const INS=['월급','기타 수입'];
-const SVS=['납입','이자'];
 const LSK='gagyebu.entries.v1';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -311,8 +309,7 @@ function render(){
   $('list').innerHTML=listHTML(out,'아직 이번 달 지출 기록이 없어요.<br>아래 + 버튼으로 첫 지출을 적어 보세요.');
   $('ilist').innerHTML=listHTML(inn,'이번 달 입금 기록이 없어요.');
   const sv=all.filter(e=>e.k==='sav'||e.k==='int').sort((a,b)=>b.d.localeCompare(a.d)||b.t-a.t);
-  const sa=sum(sv.filter(e=>e.k==='sav')),si2=sum(sv.filter(e=>e.k==='int'));
-  $('sva').textContent=won(sa)+'원';$('svi').textContent='+'+won(si2)+'원';$('svt').textContent=won(sa+si2)+'원';
+  $('sva').textContent=won(sum(sv.filter(e=>e.k==='sav')))+'원';
   $('slist').innerHTML=listHTML(sv,'아직 적금 기록이 없어요.<br>위에 적금 상품을 추가하면 매달 자동으로 적혀요.',true);
   // stats
   const BG={};const by=CATS.map((n,i)=>({n,c:COL[i],v:sum(out.filter(e=>e.c===n)),b:+BG[n]||0})).filter(x=>x.v>0||x.b>0).sort((a,b)=>b.v-a.v||b.b-a.b);
@@ -343,15 +340,15 @@ function listHTML(rows,emptyMsg,full){
 function chips(el,arr,cur,set){el.innerHTML=arr.map(n=>`<button type="button" class="${n===cur?'on':''}">${esc(n)}</button>`).join('');
   [...el.children].forEach((b,i)=>b.onclick=()=>{set(arr[i]);[...el.children].forEach(x=>x.classList.toggle('on',x===b))})}
 function setKind(k){fk=k;document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
-  const arr=k==='in'?INS:k==='sav'?SVS:CATS; if(!arr.includes(fc))fc=arr[0];
-  chips($('fc'),arr,fc,v=>fc=v); $('fpw').style.display=k==='out'?'':'none';chips($('fp'),PAYS,fp,v=>fp=v)}
+  const SP=(SET.savings||[]).map(x=>x.n).filter(Boolean);const arr=k==='in'?INS:k==='sav'?(SP.length?[...new Set([...SP,'기타 적금'])]:['기타 적금']):CATS; if(!arr.includes(fc))fc=arr[0];
+  chips($('fc'),arr,fc,v=>fc=v);$('fcl').textContent=k==='sav'?'적금 상품':k==='in'?'항목':'카테고리'; $('fpw').style.display=k==='out'?'':'none';chips($('fp'),PAYS,fp,v=>fp=v)}
 function open(e,k){
   edit=e||null; fc=e?e.c:''; fp=e?e.p:(lastPay()||PAYS[1]);
   setKind(e?(e.k==='int'?'sav':e.k):(k||'out'));
   $('fa').value=e?won(e.a):'';
   const td=today(); $('fd').value=e?e.d:(td.startsWith(ym(Y,M))?td:ym(Y,M)+'-01');
   $('fm').value=e?e.m||'':'';
-  $('fdel').style.display=e?'':'none';
+  $('fdel').style.display=e?'':'none';document.querySelector('.acts').style.gridTemplateColumns=e?'':'1fr';
   $('sheet').classList.add('on'); if(!e)setTimeout(()=>$('fa').focus(),50);
 }
 function lastPay(){let b=null;for(const e of E.values())if(e.k==='out'&&(!b||e.t>b.t))b=e;return b&&b.p}
@@ -362,7 +359,8 @@ $('fx').onclick=close; $('sheet').onclick=e=>{if(e.target.id==='sheet')close()};
 $('form').onsubmit=async ev=>{ev.preventDefault();
   const a=+$('fa').value.replace(/[^\d]/g,''); const d=$('fd').value;
   if(!a){toast('금액을 적어 주세요');return} if(!d){toast('날짜를 골라 주세요');return}
-  const e={...(edit||{}),id:edit?edit.id:('e'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)),k:fk==='sav'?(fc==='이자'?'int':'sav'):fk,d,a,c:fc,p:fk==='out'?fp:'',m:$('fm').value.trim().slice(0,200),t:edit?edit.t:Date.now()};
+  const e={...(edit||{}),id:edit?edit.id:('e'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)),k:fk,d,a,c:fc,p:fk==='out'?fp:'',m:$('fm').value.trim().slice(0,200),t:edit?edit.t:Date.now()};
+  if(fk==='sav'){const pr=(SET.savings||[]).find(x=>x.n===fc);if(pr)e.pid=pr.id;else delete e.pid}
   close(); await put(e); toast(edit?'고쳤어요':'저장했어요');
 };
 $('fdel').onclick=async()=>{if(!edit)return;const e=edit;close();await del(e.id);toast('지웠어요')};
@@ -403,41 +401,37 @@ async function runRecurring(){
   }
   if(changed)await saveSet();
 }
-// 적금 자동 기입: 매달 정한 날에 납입 기록, 그 전까지 넣은 돈에 대한 한 달치 이자(단리, 연이율/12) 기록
+// 적금 자동 기입: 매달 정한 날에 납입 기록
 async function runSavings(){
   const now=new Date(),cur=ymOf(now);let changed=false;
   for(const p of (SET.savings||[])){
     let [y,m]=(p.last?p.last:p.start).split('-').map(Number);if(p.last){m++;if(m>12){m=1;y++}}
     let [sy,sm]=p.start.split('-').map(Number);
     while(true){const k=y+'-'+String(m).padStart(2,'0');if(k>cur)break;
-      const idx=(y-sy)*12+(m-sm);if(idx>+p.mon)break;
+      const idx=(y-sy)*12+(m-sm);if(idx>=+p.mon)break;
       const dim=new Date(y,m,0).getDate(),day=Math.min(+p.day,dim);
       if(k===cur&&now.getDate()<day)break;
       const d=k+'-'+String(day).padStart(2,'0');
-      const base=sum([...E.values()].filter(e=>e.k==='sav'&&e.pid===p.id&&e.d<k));
-      const it=Math.floor(base*(+p.rate)/1200*(p.tf?1:0.846));
-      const ii='si_'+p.id+'_'+k,di='s_'+p.id+'_'+k;
-      if(it>0&&!E.has(ii))await put({id:ii,k:'int',d,a:it,c:'이자',p:'',m:p.n+' 이자'+(p.tf?'':' (세후)'),t:Date.now(),pid:p.id});
-      if(idx<+p.mon&&!E.has(di))await put({id:di,k:'sav',d,a:+p.a,c:'납입',p:'',m:p.n,t:Date.now()+1,pid:p.id});
+      const di='s_'+p.id+'_'+k;
+      if(!E.has(di))await put({id:di,k:'sav',d,a:+p.a,c:p.n,p:'',m:'자동 납입',t:Date.now()+1,pid:p.id});
       p.last=k;changed=true;m++;if(m>12){m=1;y++}}
   }
   if(changed)await saveSet();
 }
 function renderSav(){
   const P=SET.savings||[];
-  $('plist').innerHTML=P.length?P.map(p=>{const paid=sum([...E.values()].filter(e=>e.k==='sav'&&e.pid===p.id)),got=sum([...E.values()].filter(e=>e.k==='int'&&e.pid===p.id));
-    const n=+p.mon,exp=Math.floor(+p.a*(+p.rate)/1200*n*(n+1)/2*(p.tf?1:0.846));
-    return `<div class="ri"><span>${esc(p.n)}<small>연 ${p.rate}% · 매달 ${+p.day}일 ${won(p.a)}원 · ${n}개월${p.tf?' · 비과세':''}</small><small>지금까지 ${won(paid)}원 + 이자 ${won(got)}원</small><small>만기 예상 이자 ${won(exp)}원${p.tf?'':' (세후)'}</small></span><button type="button" data-pdel="${esc(p.id)}" aria-label="삭제">삭제</button></div>`}).join(''):'<p class="note" style="border:0;padding:8px 2px;margin:0;background:none">아직 없어요. 아래에 상품을 추가하면 매달 넣는 돈과 이자가 자동으로 적혀요.</p>';
+  $('plist').innerHTML=P.length?P.map(p=>{const paid=sum([...E.values()].filter(e=>e.k==='sav'&&e.pid===p.id));
+    return `<div class="ri"><span>${esc(p.n)}<small>매달 ${+p.day}일 ${won(p.a)}원 · ${+p.mon}개월</small></span><b>${won(paid)}원</b><button type="button" data-pdel="${esc(p.id)}" aria-label="삭제">삭제</button></div>`}).join(''):'<p class="note" style="border:0;padding:8px 2px;margin:0;background:none">아직 없어요. 아래에 상품을 추가하면 매달 넣는 돈이 자동으로 적혀요.</p>';
 }
 $('ps').value=ymOf(new Date());
 document.querySelectorAll('#pa').forEach(el=>el.addEventListener('input',()=>numFmt(el)));
 $('pform').onsubmit=async ev=>{ev.preventDefault();
-  const a=+$('pa').value.replace(/[^\d]/g,''),day=+$('pd').value.replace(/[^\d]/g,''),mon=+$('pm').value.replace(/[^\d]/g,''),rate=+$('pr').value.replace(/[^\d.]/g,'');
-  if(!a){toast('매달 넣는 돈을 적어 주세요');return}if(!(rate>0&&rate<100)){toast('이자율을 % 숫자로 적어 주세요 (예: 4.5)');return}
+  const a=+$('pa').value.replace(/[^\d]/g,''),day=+$('pd').value.replace(/[^\d]/g,''),mon=+$('pm').value.replace(/[^\d]/g,'');
+  if(!a){toast('매달 넣는 돈을 적어 주세요');return}
   if(!(day>=1&&day<=31)){toast('날짜는 1~31 사이로 적어 주세요');return}if(!(mon>=1&&mon<=120)){toast('기간을 개월로 적어 주세요');return}
   const st=/^\d{4}-\d{2}$/.test($('ps').value)?$('ps').value:ymOf(new Date());
-  SET.savings=[...(SET.savings||[]),{id:Date.now().toString(36),n:$('pn').value.trim().slice(0,40),rate,a,day,mon,start:st,tf:$('pt').checked}];
-  ['pn','pa','pd','pm','pr'].forEach(i=>$(i).value='');$('pt').checked=false;
+  SET.savings=[...(SET.savings||[]),{id:Date.now().toString(36),n:$('pn').value.trim().slice(0,40),a,day,mon,start:st}];
+  ['pn','pa','pd','pm'].forEach(i=>$(i).value='');
   await saveSet();await runSavings();render();toast('적금 상품을 추가했어요');
 };
 $('plist').addEventListener('click',async e=>{const b=e.target.closest('[data-pdel]');if(!b)return;
