@@ -135,6 +135,13 @@ h2,.mon b,.btn,nav button,.seg button,.chips button{font-family:var(--n);font-we
 #add{position:fixed;z-index:6;right:max(16px,calc(50% - 264px));bottom:calc(86px + env(safe-area-inset-bottom));margin:0;width:60px;height:60px}
 body[data-v=more] #add{display:none}
 .subtabs{display:grid;grid-template-columns:1fr 1fr 1fr;background:#fff;border:2px solid var(--line);border-radius:16px;padding:4px;margin-bottom:6px}
+.msum{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 8px}.msum div{background:#fff;border:2px solid var(--line);border-radius:16px;padding:8px 10px}.msum small{display:block;color:var(--mute);font-size:13px}.msum b{font:400 16px var(--n);overflow-wrap:anywhere}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:10px 8px!important}
+.cal .wd{text-align:center;font-size:13px;color:var(--mute);padding:2px 0 4px}.cal .wd.su{color:#e0605e}.cal .wd.sa{color:#5f86d6}
+.cal button{min-height:54px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:5px 1px 3px;gap:2px;border:1.5px solid transparent}
+.cal button b{font:400 16px var(--n)}.cal button i{font-style:normal;font-size:11px;color:#e0605e;letter-spacing:-.3px;white-space:nowrap}
+.cal button.sp{background:#ffe3e3}.cal button.sp b{color:#d64545}
+.cal button.td{border-color:var(--line)}.cal button.sel{background:var(--yel);border-color:var(--line)}.cal button.sel b{color:var(--ink)}
 .subtabs.st2{grid-template-columns:1fr 1fr}.ctot{border-top:2px solid var(--line);padding-top:8px;margin-top:4px}.pg{height:10px;border:1.5px solid var(--line);border-radius:6px;background:#fff;margin-top:6px;overflow:hidden}.pg i{display:block;height:100%;background:var(--yel)}
 .subtabs button{min-height:42px;border-radius:12px;font:400 17px var(--n);color:var(--mute)}
 .subtabs button.on{background:var(--yel);color:var(--ink)}
@@ -211,8 +218,9 @@ nav button.on{color:var(--ink)}
     <div id="cpy" hidden><h2 id="cyh">누적 카테고리별 지출</h2><div id="caty"></div></div>
   </section>
   <section class="view" id="v-month">
-    <h2 id="yrt">월별 수입과 지출</h2>
-    <div class="ybox" id="ytab"></div>
+    <div class="msum" id="msum"></div>
+    <div class="ybox cal" id="cal"></div>
+    <h2 id="cdh"></h2><div id="clist"></div>
   </section>
 
 
@@ -271,7 +279,7 @@ nav button.on{color:var(--ink)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script>
-{const V='21';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
+{const V='22';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -326,11 +334,7 @@ function render(){
   const bp=PAYS.map(n=>({n,v:sum(out.filter(e=>e.p===n))})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
   const mp=Math.max(1,...bp.map(x=>x.v));
   if($('pays'))$('pays').innerHTML=bp.length?bp.map(x=>`<div class="bar"><span>${esc(x.n)}</span><i style="width:${x.v/mp*100}%;background:var(--dusk)"></i><span>${won(x.v)}</span></div>`).join(''):'<p class="note">-</p>';
-  $('yrt').textContent=Y+'년 월별 수입과 지출 (원)';
-  const ms=Array.from({length:12},(_,i)=>({i:sum(monthRows(Y,i+1,'in')),o:sum(monthRows(Y,i+1,'out'))}));
-  const T=ms.reduce((t,x)=>({i:t.i+x.i,o:t.o+x.o}),{i:0,o:0});
-  const row=(lab,x,cls,m)=>{const l=x.i-x.o;return `<button class="mr ${cls}" ${m?`data-m="${m}"`:''}><b>${lab}</b><span class="pos">${x.i?'+'+won(x.i):'-'}</span><span class="neg">${x.o?'-'+won(x.o):'-'}</span><span class="${l<0?'neg':'pos'}">${x.i||x.o?(l<0?'':'+')+won(l):'-'}</span></button>`};
-  $('ytab').innerHTML='<div class="mr hd"><b>월</b><span>수입</span><span>지출</span><span>남은 돈</span></div>'+ms.map((x,i)=>row((i+1)+'월',x,i+1===M?'cur':(x.i||x.o?'':'emp'),i+1)).join('')+row('합계',T,'tot');
+  renderCal(out,inn,si,so);
 }
 let HV={ours:0,sav:0,si:0,so:0};
 function heroSet(){const S=view==='sav',big=S?HV.ours+HV.sav:HV.ours;
@@ -340,6 +344,23 @@ function heroSet(){const S=view==='sav',big=S?HV.ours+HV.sav:HV.ours;
   $('inc').textContent=S?won(HV.sav)+'원':'+'+won(HV.si)+'원';
   $('hout').textContent=S?won(HV.ours)+'원':(HV.so?'-':'')+won(HV.so)+'원';
   $('hout').className=S?(HV.ours<0?'neg':''):'neg';$('inc').className=S?'':'pos'}
+let SD=null;
+const man=a=>a>=10000?(Math.round(a/1000)/10).toString().replace(/\.0$/,'')+'만':won(a);
+function renderCal(out,inn,si,so){
+  const l=si-so;
+  $('msum').innerHTML=`<div><small>${M}월 수입</small><b class="pos">+${won(si)}</b></div><div><small>${M}월 지출</small><b class="neg">${so?'-':''}${won(so)}</b></div><div><small>남은 돈</small><b class="${l<0?'neg':'pos'}">${l<0?'':'+'}${won(l)}</b></div>`;
+  const p=ym(Y,M),td=today(),first=new Date(Y,M-1,1).getDay(),dim=new Date(Y,M,0).getDate();
+  if(!SD||!SD.startsWith(p))SD=td.startsWith(p)?td:null;
+  const by={};out.forEach(e=>by[e.d]=(by[e.d]||0)+(+e.a||0));
+  let h=['일','월','화','수','목','금','토'].map((w,i)=>`<div class="wd ${i===0?'su':i===6?'sa':''}">${w}</div>`).join('')+'<div></div>'.repeat(first);
+  for(let d=1;d<=dim;d++){const k=p+'-'+String(d).padStart(2,'0'),v=by[k]||0;
+    h+=`<button type="button" data-d="${k}" class="${v?'sp':''} ${k===td?'td':''} ${k===SD?'sel':''}"><b>${d}</b>${v?`<i>-${man(v)}</i>`:''}</button>`}
+  $('cal').innerHTML=h;
+  if(SD){const dt=new Date(SD+'T00:00');const rows=[...out,...inn].filter(e=>e.d===SD).sort((a,b)=>b.t-a.t);
+    $('cdh').textContent=`${+SD.slice(5,7)}월 ${+SD.slice(8)}일 ${'일월화수목금토'[dt.getDay()]}요일`+(by[SD]?` · 지출 ${won(by[SD])}원`:'');
+    $('clist').innerHTML=rows.length?rows.map(e=>listHTML([e],'')).join('').replace(/<div class="day">.*?<\/div>/g,''):'<p class="empty">이날은 기록이 없어요.</p>'}
+  else{$('cdh').textContent='날짜를 누르면 그날 쓴 내역이 나와요';$('clist').innerHTML=''}
+}
 function listHTML(rows,emptyMsg,full){
   if(!rows.length)return `<p class="empty">${emptyMsg}</p>`;
   const g={};rows.forEach(e=>(g[e.d]=g[e.d]||[]).push(e));
@@ -382,7 +403,7 @@ $('form').onsubmit=async ev=>{ev.preventDefault();
 };
 $('fdel').onclick=async()=>{if(!edit)return;const e=edit;close();await del(e.id);toast('지웠어요')};
 document.addEventListener('click',e=>{const b=e.target.closest('.it');if(b){const x=E.get(b.dataset.id);if(x)open(x)}});
-$('ytab').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;M=+b.dataset.m;render();document.querySelector('nav [data-v=list]').click()});
+$('cal').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;SD=b.dataset.d;render()});
 let sub='out';
 document.querySelectorAll('.subtabs button[data-sub]').forEach(b=>b.onclick=()=>{sub=b.dataset.sub;document.querySelectorAll('.subtabs button[data-sub]').forEach(x=>x.classList.toggle('on',x===b));$('list').hidden=sub!=='out';$('rpane').hidden=sub!=='rec';$('ilist').hidden=sub!=='in'});
 document.querySelectorAll('.subtabs button[data-cs]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.subtabs button[data-cs]').forEach(x=>x.classList.toggle('on',x===b));$('cpm').hidden=b.dataset.cs!=='m';$('cpy').hidden=b.dataset.cs!=='y'});
