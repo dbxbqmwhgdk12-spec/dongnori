@@ -140,7 +140,7 @@ body[data-v=more] #add{display:none}
 .cal .wd{text-align:center;font-size:13px;color:var(--mute);padding:2px 0 4px}.cal .wd.su{color:#e0605e}.cal .wd.sa{color:#5f86d6}
 .cal button{min-height:54px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:5px 1px 3px;gap:2px;border:1.5px solid transparent}
 .cal button b{font:400 16px var(--n)}.cal button i{font-style:normal;font-size:11px;color:#e0605e;letter-spacing:-.3px;white-space:nowrap}
-.cal button.sp{background:#ffe3e3}.cal button.sp b{color:#d64545}
+.cal button i.in{color:#1f9d6b}.cal button i{font-size:10.5px}
 .cal button.td{border-color:var(--line)}.cal button.sel{background:var(--yel);border-color:var(--line)}.cal button.sel b{color:var(--ink)}
 .subtabs.st2{grid-template-columns:1fr 1fr}.ctot{border-top:2px solid var(--line);padding-top:8px;margin-top:4px}.pg{height:10px;border:1.5px solid var(--line);border-radius:6px;background:#fff;margin-top:6px;overflow:hidden}.pg i{display:block;height:100%;background:var(--yel)}
 .subtabs button{min-height:42px;border-radius:12px;font:400 17px var(--n);color:var(--mute)}
@@ -279,7 +279,7 @@ nav button.on{color:var(--ink)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script>
-{const V='22';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
+{const V='23';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -345,19 +345,19 @@ function heroSet(){const S=view==='sav',big=S?HV.ours+HV.sav:HV.ours;
   $('hout').textContent=S?won(HV.ours)+'원':(HV.so?'-':'')+won(HV.so)+'원';
   $('hout').className=S?(HV.ours<0?'neg':''):'neg';$('inc').className=S?'':'pos'}
 let SD=null;
-const man=a=>a>=10000?(Math.round(a/1000)/10).toString().replace(/\.0$/,'')+'만':won(a);
+const man=a=>a>=100000?(Math.round(a/1000)/10).toString().replace(/\.0$/,'')+'만':won(a);
 function renderCal(out,inn,si,so){
   const l=si-so;
   $('msum').innerHTML=`<div><small>${M}월 수입</small><b class="pos">+${won(si)}</b></div><div><small>${M}월 지출</small><b class="neg">${so?'-':''}${won(so)}</b></div><div><small>남은 돈</small><b class="${l<0?'neg':'pos'}">${l<0?'':'+'}${won(l)}</b></div>`;
   const p=ym(Y,M),td=today(),first=new Date(Y,M-1,1).getDay(),dim=new Date(Y,M,0).getDate();
   if(!SD||!SD.startsWith(p))SD=td.startsWith(p)?td:null;
-  const by={};out.forEach(e=>by[e.d]=(by[e.d]||0)+(+e.a||0));
+  const by={},bi={};out.forEach(e=>by[e.d]=(by[e.d]||0)+(+e.a||0));inn.forEach(e=>bi[e.d]=(bi[e.d]||0)+(+e.a||0));
   let h=['일','월','화','수','목','금','토'].map((w,i)=>`<div class="wd ${i===0?'su':i===6?'sa':''}">${w}</div>`).join('')+'<div></div>'.repeat(first);
-  for(let d=1;d<=dim;d++){const k=p+'-'+String(d).padStart(2,'0'),v=by[k]||0;
-    h+=`<button type="button" data-d="${k}" class="${v?'sp':''} ${k===td?'td':''} ${k===SD?'sel':''}"><b>${d}</b>${v?`<i>-${man(v)}</i>`:''}</button>`}
+  for(let d=1;d<=dim;d++){const k=p+'-'+String(d).padStart(2,'0'),v=by[k]||0,w=bi[k]||0;
+    h+=`<button type="button" data-d="${k}" class="${k===td?'td':''} ${k===SD?'sel':''}"><b>${d}</b>${w?`<i class="in">+${man(w)}</i>`:''}${v?`<i>-${man(v)}</i>`:''}</button>`}
   $('cal').innerHTML=h;
   if(SD){const dt=new Date(SD+'T00:00');const rows=[...out,...inn].filter(e=>e.d===SD).sort((a,b)=>b.t-a.t);
-    $('cdh').textContent=`${+SD.slice(5,7)}월 ${+SD.slice(8)}일 ${'일월화수목금토'[dt.getDay()]}요일`+(by[SD]?` · 지출 ${won(by[SD])}원`:'');
+    $('cdh').textContent=`${+SD.slice(5,7)}월 ${+SD.slice(8)}일 ${'일월화수목금토'[dt.getDay()]}요일`+(bi[SD]?` · 입금 ${won(bi[SD])}원`:'')+(by[SD]?` · 지출 ${won(by[SD])}원`:'');
     $('clist').innerHTML=rows.length?rows.map(e=>listHTML([e],'')).join('').replace(/<div class="day">.*?<\/div>/g,''):'<p class="empty">이날은 기록이 없어요.</p>'}
   else{$('cdh').textContent='날짜를 누르면 그날 쓴 내역이 나와요';$('clist').innerHTML=''}
 }
