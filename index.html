@@ -218,7 +218,6 @@ nav button.on{color:var(--ink)}
     <div id="cpy" hidden><h2 id="cyh">누적 카테고리별 지출</h2><div id="caty"></div></div>
   </section>
   <section class="view" id="v-month">
-    <div class="msum" id="msum"></div>
     <div class="ybox cal" id="cal"></div>
     <h2 id="cdh"></h2><div id="clist"></div>
   </section>
@@ -279,7 +278,7 @@ nav button.on{color:var(--ink)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script>
-{const V='23';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
+{const V='24';fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{t=t.trim();if(t&&t!==V&&!location.search.includes('v='+t))location.replace(location.pathname+'?v='+t+location.hash)}).catch(()=>{})}
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -347,8 +346,6 @@ function heroSet(){const S=view==='sav',big=S?HV.ours+HV.sav:HV.ours;
 let SD=null;
 const man=a=>a>=100000?(Math.round(a/1000)/10).toString().replace(/\.0$/,'')+'만':won(a);
 function renderCal(out,inn,si,so){
-  const l=si-so;
-  $('msum').innerHTML=`<div><small>${M}월 수입</small><b class="pos">+${won(si)}</b></div><div><small>${M}월 지출</small><b class="neg">${so?'-':''}${won(so)}</b></div><div><small>남은 돈</small><b class="${l<0?'neg':'pos'}">${l<0?'':'+'}${won(l)}</b></div>`;
   const p=ym(Y,M),td=today(),first=new Date(Y,M-1,1).getDay(),dim=new Date(Y,M,0).getDate();
   if(!SD||!SD.startsWith(p))SD=td.startsWith(p)?td:null;
   const by={},bi={};out.forEach(e=>by[e.d]=(by[e.d]||0)+(+e.a||0));inn.forEach(e=>bi[e.d]=(bi[e.d]||0)+(+e.a||0));
